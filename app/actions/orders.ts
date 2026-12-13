@@ -85,8 +85,10 @@ async function insertOrder(fd: FormData, ctx: OrderCtx) {
     }))
     .filter((x) => x.label || x.url);
   if (type !== 'transport' && items.length === 0) fail(formPath, 'Ajoutez au moins un article.');
-  const goods = type === 'buy_advance' ? items.reduce((s, x) => s + x.qty * x.price, 0) : 0;
-  if (type === 'buy_advance' && goods <= 0) fail(formPath, 'Indiquez le prix des articles pour un achat avancé.');
+  const localFees = type === 'buy_advance' ? Math.max(0, num(fd.get('local_fees'))) : 0;
+  const itemsGoods = type === 'buy_advance' ? items.reduce((s, x) => s + x.qty * x.price, 0) : 0;
+  if (type === 'buy_advance' && itemsGoods <= 0) fail(formPath, 'Indiquez le prix des articles pour un achat avancé.');
+  const goods = itemsGoods + localFees;
 
   const settings = await getSettings();
   const pricing = await resolvePricing({ routeId, importerId: trip?.importer_id ?? null, clientId, settings });
@@ -115,9 +117,12 @@ async function insertOrder(fd: FormData, ctx: OrderCtx) {
   );
   const id = o!.id as number;
   const number = 'CB-' + String(id).padStart(5, '0');
-  await qp('UPDATE orders SET number = $1, source = $3, guest_name = $4, guest_wilaya = $5 WHERE id = $2', [
-    number, id, ctx.source, ctx.guestName ?? null, ctx.guestWilaya ?? null,
-  ]);
+  await qp(
+    `UPDATE orders SET number = $1, source = $3, guest_name = $4, guest_wilaya = $5, local_fees_foreign = $6,
+       supplier_contact = $7, supplier_address = $8 WHERE id = $2`,
+    [number, id, ctx.source, ctx.guestName ?? null, ctx.guestWilaya ?? null, localFees,
+     type === 'transport' ? null : str(fd.get('supplier_contact')) || null, type === 'transport' ? null : str(fd.get('supplier_address')) || null],
+  );
   for (const it of items) {
     await qp(
       'INSERT INTO order_items (order_id, label, url, qty, unit_price, details, replacement_ok) VALUES ($1,$2,$3,$4,$5,$6,$7)',
@@ -232,6 +237,8 @@ export async function acceptOrder(fd: FormData) {
   const importerId: number = isAdmin(u) ? trip?.importer_id : u.id;
   if (!isAdmin(u) && trip && trip.importer_id !== u.id) fail(path, 'Choisissez un de vos voyages.');
   if (o.importer_id && o.importer_id !== importerId && !isAdmin(u)) fail(path, 'Cette commande est réservée à un autre importateur.');
+  if (o.source === 'landing' && !o.guest_confirmed_at && !isAdmin(u))
+    fail(path, 'CabaHub doit d’abord confirmer cette commande avec le client. Vous serez prévenu.');
   if (!trip || !['published', 'full'].includes(trip.status)) fail(path, 'Choisissez un de vos voyages publiés.');
   if (trip.route_id !== o.route_id) fail(path, 'Le voyage doit être sur le même trajet.');
   if (Number(o.est_weight_kg) > (await tripRemainingKg(trip.id, o.id))) fail(path, 'Pas assez de kilos disponibles sur ce voyage.');
@@ -286,6 +293,7 @@ export async function advanceOrder(fd: FormData) {
   const vals: unknown[] = [];
 
   if (target === 'purchased') {
+    if (!o.mandate_file) fail(path, 'Ajoutez d’abord le bon de commande signé et cacheté (section « Document d’achat »).');
     if (o.type === 'buy_advance') {
       const goods = await one(`SELECT status FROM payments WHERE order_id = $1 AND kind = 'goods'`, [o.id]);
       if (goods?.status !== 'confirmed') fail(path, 'Confirmez d’abord le paiement de la marchandise.');
@@ -475,20 +483,51 @@ export async function cancelOrder(fd: FormData) {
   done(path, 'Commande annulée.');
 }
 
+/* ---------------- Mandat d’achat cacheté ---------------- */
+
+export async function uploadMandate(fd: FormData) {
+  const { u, o, path } = await getOrderFor(fd, ['importer']);
+  if (!isAdmin(u) && o.importer_id !== u.id) fail(path, 'Action non autorisée.');
+  if (o.type === 'transport') fail(path, 'Ce document concerne les achats.');
+  const f = await saveFile(fd.get('mandate'), u.id, 'mandat_cachete', o.id).catch((e) => fail(path, (e as Error).message));
+  if (!f) fail(path, 'Choisissez le scan ou la photo du document cacheté.');
+  await qp('UPDATE orders SET mandate_file = $1, updated_at = now() WHERE id = $2', [f.id, o.id]);
+  await addEvent(o.id, null, 'Bon de commande signé et cacheté ajouté par l’importateur', u.id, f.id);
+  await notify(o.client_id, `Le bon de commande cacheté de ${o.number} est disponible`, path);
+  done(path, 'Document cacheté enregistré. Vous pouvez acheter.');
+}
+
+/* ---------------- Confirmation des commandes sans compte ---------------- */
+
+export async function confirmGuestOrder(fd: FormData) {
+  const { u, o, path } = await getOrderFor(fd);
+  if (!isAdmin(u)) fail(path, 'Action réservée à CabaHub.');
+  await qp('UPDATE orders SET guest_confirmed_at = now() WHERE id = $1', [o.id]);
+  await addEvent(o.id, null, 'Commande confirmée avec le client par CabaHub (' + (str(fd.get('channel')) || 'téléphone') + ')', u.id);
+  if (o.importer_id) await notify(o.importer_id, `Commande ${o.number} confirmée par CabaHub : vous pouvez l’accepter`, path);
+  else if (o.trip_id) {
+    const t = await one('SELECT importer_id FROM trips WHERE id = $1', [o.trip_id]);
+    if (t) await notify(t.importer_id, `Commande ${o.number} confirmée par CabaHub : vous pouvez l’accepter`, path);
+  }
+  done(path, 'Commande confirmée. L’importateur est prévenu.');
+}
+
 /* ---------------- Messagerie et contacts ---------------- */
 
 export async function sendMessage(fd: FormData) {
   const { u, o, path } = await getOrderFor(fd);
   const body = str(fd.get('body'));
-  if (!body) redirect(path + '#messages');
+  const att = await saveFile(fd.get('file'), u.id, 'piece_message', o.id).catch((e) => fail(path, (e as Error).message));
+  if (!body && !att) redirect(path + '#messages');
   const admin = isAdmin(u);
   const m = admin || o.contact_shared ? { text: body, masked: false } : maskContacts(body);
-  await qp('INSERT INTO messages (order_id, sender_id, body, original_body, masked) VALUES ($1,$2,$3,$4,$5)', [
+  await qp('INSERT INTO messages (order_id, sender_id, body, original_body, masked, file_id) VALUES ($1,$2,$3,$4,$5,$6)', [
     o.id,
     u.id,
-    m.text,
+    m.text || '📎 Pièce jointe',
     m.masked ? body : null,
     m.masked,
+    att?.id ?? null,
   ]);
   if (m.masked) {
     await qp('UPDATE users SET contact_violations = contact_violations + 1 WHERE id = $1', [u.id]);

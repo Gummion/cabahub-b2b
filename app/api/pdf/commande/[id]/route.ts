@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { alias, getUser, isAdmin } from '@/lib/auth';
-import { qp } from '@/lib/db';
+import { one, qp } from '@/lib/db';
 import { d, da, dt, kg, n, ORDER_STATUS, ORDER_TYPES, PAY_STATUS } from '@/lib/format';
 import { canView, loadOrder } from '@/lib/orders';
 import { PdfDoc, pdfResponse } from '@/lib/pdf';
@@ -12,6 +12,7 @@ const TITLES: Record<string, string> = {
   paiements: 'Recapitulatif des paiements',
   declaration: 'Declaration de contenu',
   remise: 'Bon de remise',
+  mandat: 'Bon de commande et mandat d\'achat',
 };
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -30,6 +31,70 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const p = await PdfDoc.create(TITLES[doc], `${o.number} - ${ORDER_TYPES[o.type]}`, `${origin}/suivi/${o.public_token}`);
   const clientName = admin || o.contact_shared || u.id === o.client_id ? o.client_company : alias({ id: o.client_id, role: 'client' });
   const impName = o.importer_id ? (admin || o.contact_shared || isImporter ? o.importer_company : alias({ id: o.importer_id, role: 'importer' })) : 'A attribuer';
+
+  if (doc === 'mandat') {
+    if (o.type === 'transport' || !o.importer_id) return new NextResponse('Document disponible pour les achats acceptés', { status: 400 });
+    const imp = await one('SELECT full_name, company, id_card_number, wilaya, extra FROM users WHERE id = $1', [o.importer_id]);
+    const cli = await one('SELECT full_name, company, wilaya, rc, nif FROM users WHERE id = $1', [o.client_id]);
+    const used = o.trip_id
+      ? await one(
+          `SELECT COALESCE(SUM((COALESCE(goods_actual_foreign, goods_est_foreign)) * rate_da),0) AS s FROM orders
+           WHERE trip_id = $1 AND type IN ('buy_advance','buy_paid') AND status <> 'cancelled'`,
+          [o.trip_id],
+        )
+      : null;
+    const goodsF = Number(o.goods_actual_foreign ?? o.goods_est_foreign ?? 0);
+    const fees = Number(o.local_fees_foreign ?? 0);
+    await p.heading('Parties');
+    await p.kv([
+      ['Donneur d\'ordre (client)', `${cli?.company ?? ''}${cli?.full_name && cli.full_name !== cli.company ? ' - ' + cli.full_name : ''}`],
+      ['Wilaya du client', cli?.wilaya ?? o.guest_wilaya ?? '-'],
+      ['RC / NIF du client', [cli?.rc, cli?.nif].filter(Boolean).join(' / ') || '-'],
+      ['Micro-importateur', imp?.full_name || imp?.company || '-'],
+      ['N° carte d\'identite', imp?.id_card_number ?? '................................'],
+      ['N° carte auto-entrepreneur (code 080101)', imp?.extra?.ae_card_number || '................................'],
+      ['N° autorisation generale de micro-importation', imp?.extra?.mi_authorization || '................................'],
+    ]);
+    await p.heading('Fournisseur');
+    await p.kv([
+      ['Fournisseur / n° de commande', o.supplier_info ?? '-'],
+      ['Adresse', o.supplier_address ?? '-'],
+      ['Pays / ville d\'achat', `${o.origin_city}${o.origin_country ? ', ' + o.origin_country : ''}`],
+    ]);
+    await p.heading('Marchandises a acheter et a importer');
+    await p.table(
+      ['Designation', 'Qte', 'Prix unit.', 'Montant', 'Details'],
+      [3.4, 0.7, 1.2, 1.3, 2.4],
+      items.map((i) => [
+        i.label,
+        n(i.qty),
+        o.type === 'buy_advance' ? `${n(i.unit_price, 2)} ${o.currency}` : '-',
+        o.type === 'buy_advance' ? `${n(Number(i.qty) * Number(i.unit_price), 2)} ${o.currency}` : '-',
+        i.details ?? '',
+      ]),
+    );
+    const rows: [string, string][] = [];
+    if (o.type === 'buy_advance') {
+      if (fees > 0) rows.push(['Frais sur place (livraison, transport local)', `${n(fees, 2)} ${o.currency}`]);
+      rows.push([`Valeur totale (1 ${o.currency} = ${n(o.rate_da, 2)} DA)`, `${n(goodsF, 2)} ${o.currency} = ${da(t.goodsDa)}`]);
+    } else rows.push(['Marchandise deja payee par le client', 'a recuperer chez le fournisseur']);
+    if (used) rows.push(['Valeur cumulee des achats sur ce voyage', `${da(Number(used.s))} / plafond 1 800 000 DA`]);
+    await p.kv(rows, o.type === 'buy_advance' && !used);
+    await p.heading('Mandat');
+    await p.para(
+      'Le donneur d\'ordre mandate le micro-importateur pour acheter, ou recuperer, les marchandises ci-dessus aupres du fournisseur et les importer en Algerie ' +
+        'dans le cadre du decret executif n° 25-170 du 28 juin 2025 fixant les conditions et modalites d\'exercice de l\'activite de micro-importation. ' +
+        (o.type === 'buy_advance'
+          ? 'Le donneur d\'ordre verse au micro-importateur, avant l\'achat, la totalite de la valeur des marchandises et des frais sur place, plus la commission d\'achat. '
+          : '') +
+        'Le micro-importateur declare les marchandises sur la plateforme numerique prevue a cet effet avant l\'operation, regle les achats au moyen de sa carte de paiement ' +
+        'internationale adossee a son compte devises ouvert a la Banque exterieure d\'Algerie, et respecte le plafond de 1 800 000 DA par voyage. ' +
+        'Les deux parties certifient que les marchandises ne figurent pas parmi les produits interdits ou soumis a autorisation particuliere.',
+    );
+    await p.para('Document genere par CabaHub. A imprimer, signer et revetir du cachet du micro-importateur, puis a deposer sur la plateforme.', 8.5);
+    await p.signatures('Le donneur d\'ordre', 'Le micro-importateur (signature et cachet)');
+    return pdfResponse(await p.bytes(), `${o.number}-mandat-achat.pdf`);
+  }
 
   await p.heading('Commande');
   await p.kv([

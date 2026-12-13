@@ -7,6 +7,7 @@ import { getUser } from '@/lib/auth';
 import { d, kg, n } from '@/lib/format';
 import { getSettings, resolvePricing } from '@/lib/pricing';
 import { tripsWhere } from '@/lib/queries';
+import { one } from '@/lib/db';
 import { WILAYAS } from '@/lib/wilayas';
 
 export const dynamic = 'force-dynamic';
@@ -41,6 +42,15 @@ export default async function TripLanding({
   const open = !!t && t.status === 'published' && new Date(t.order_deadline) >= new Date(new Date().toISOString().slice(0, 10)) && left >= 1;
   const pricing = t ? await resolvePricing({ routeId: t.route_id, importerId: t.importer_id, clientId: null, settings }) : null;
   const perKg = pricing ? Math.round(pricing.importerRateDa * (1 + pricing.marginPct / 100)) : 0;
+  let buyLeft = 0;
+  if (t && t.accepts_buy) {
+    const imp = await one('SELECT purchase_cap_eur FROM users WHERE id = $1', [t.importer_id]);
+    const used = await one(
+      `SELECT COALESCE(SUM(goods_est_foreign),0) AS s FROM orders WHERE trip_id = $1 AND type = 'buy_advance' AND status <> 'cancelled'`,
+      [t.id],
+    );
+    buyLeft = Math.max(0, Math.min(Number(t.buy_budget_eur ?? 0), Number(imp?.purchase_cap_eur ?? 0)) - Number(used?.s ?? 0));
+  }
   const pct = t ? Math.min(100, (Number(t.reserved_kg) / Number(t.capacity_kg)) * 100) : 0;
 
   return (
@@ -120,6 +130,7 @@ export default async function TripLanding({
                 leftKg={left}
                 acceptsTransport={t.accepts_transport}
                 acceptsBuy={t.accepts_buy}
+                buyLeft={buyLeft}
                 wilayas={WILAYAS}
               />
             </div>
@@ -167,7 +178,7 @@ export default async function TripLanding({
                 {[
                   ['Dois-je créer un compte ?', 'Non. Vous commandez avec votre nom, votre téléphone et votre wilaya. Après la commande, vous pouvez choisir un mot de passe pour la suivre.'],
                   ['Et si le poids réel est différent ?', 'L’importateur pèse vos colis et envoie la photo de la balance. Si le poids dépasse votre estimation, vous devez l’accepter avant que le prix change.'],
-                  ['Comment se passe l’achat pour moi ?', `Vous avancez le montant des articles à l’importateur avant l’achat (taux CabaHub : 1 ${t.currency} = ${n(pricing.rateDa)} DA). Il envoie le ticket de caisse, puis vous payez le transport à la remise.`],
+                  ['Comment se passe l’achat pour moi ?', `Avant l’achat, vous payez à l’importateur la totalité de la marchandise (articles et frais sur place, au taux CabaHub : 1 ${t.currency} = ${n(pricing.rateDa)} DA) et la commission d’achat. Il imprime et cachète un bon de commande généré par CabaHub, achète, puis envoie le ticket de caisse. Le transport se paie à la remise.`],
                   ['Qui est l’importateur ?', 'Un voyageur dont CabaHub vérifie l’identité. Ses coordonnées restent masquées : CabaHub suit chaque échange.'],
                 ].map(([q, a]) => (
                   <details key={q} className="group py-3">

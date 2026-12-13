@@ -13,6 +13,7 @@ export function GuestOrderForm({
   leftKg,
   acceptsTransport,
   acceptsBuy,
+  buyLeft,
   wilayas,
 }: {
   action: (fd: FormData) => void;
@@ -22,17 +23,19 @@ export function GuestOrderForm({
   leftKg: number;
   acceptsTransport: boolean;
   acceptsBuy: boolean;
+  buyLeft: number;
   wilayas: string[];
 }) {
   const types = [
     acceptsTransport && ['transport', 'Transporter mes colis', 'J’ai déjà la marchandise'],
-    acceptsBuy && ['buy_advance', 'Acheter pour moi', 'L’importateur achète sur place'],
+    acceptsBuy && buyLeft > 0 && ['buy_advance', 'Acheter pour moi', `L’importateur achète sur place (jusqu’à ${Math.floor(buyLeft)} ${currency})`],
     acceptsBuy && ['buy_paid', 'Récupérer un achat payé', 'J’ai déjà payé le fournisseur'],
   ].filter(Boolean) as string[][];
   const [type, setType] = useState(types[0]?.[0] ?? 'transport');
   const [weight, setWeight] = useState(5);
   const [price, setPrice] = useState('');
-  const goods = type === 'buy_advance' ? Number(price.replace(',', '.')) || 0 : 0;
+  const [fees, setFees] = useState('');
+  const goods = type === 'buy_advance' ? (Number(price.replace(',', '.')) || 0) + (Number(fees.replace(',', '.')) || 0) : 0;
   const totals = useMemo(() => computeTotals(pricing, { type, weightKg: weight, goodsForeign: goods }), [pricing, type, weight, goods]);
   const maxKg = Math.max(1, Math.floor(leftKg));
   const step = (d: number) => setWeight((w) => Math.min(maxKg, Math.max(1, w + d)));
@@ -90,28 +93,47 @@ export function GuestOrderForm({
       </label>
 
       {type !== 'transport' && (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="space-y-3">
           <label className="block">
             <span className="label">Lien du produit (facultatif)</span>
             <input name="item_url" type="url" className="input" placeholder="https://…" />
           </label>
-          {type === 'buy_advance' ? (
-            <label className="block">
-              <span className="label">Budget des articles ({currency})</span>
-              <input name="item_price" value={price} onChange={(e) => setPrice(e.target.value)} required inputMode="decimal" className="input" placeholder="Ex. 300" />
-            </label>
-          ) : (
-            <label className="block">
-              <span className="label">Fournisseur, n° de commande</span>
-              <input name="supplier_info" className="input" placeholder="Magasin, n° de commande" />
-            </label>
+          {type === 'buy_advance' && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block">
+                <span className="label">Prix des articles ({currency})</span>
+                <input name="item_price" value={price} onChange={(e) => setPrice(e.target.value)} required inputMode="decimal" className="input" placeholder="Ex. 300" />
+                <span className={`hint block ${goods > buyLeft ? 'text-red-600' : ''}`}>Budget d’achat restant sur ce voyage : {Math.floor(buyLeft)} {currency}</span>
+              </label>
+              <label className="block">
+                <span className="label">Frais sur place ({currency})</span>
+                <input name="local_fees" value={fees} onChange={(e) => setFees(e.target.value)} inputMode="decimal" className="input" placeholder="Ex. 20" />
+                <span className="hint block">Livraison du fournisseur, taxi jusqu’au magasin…</span>
+              </label>
+            </div>
+          )}
+          <details className="rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200" open={type === 'buy_paid'}>
+            <summary className="cursor-pointer text-sm font-semibold">Fournisseur (pour faciliter le travail de l’importateur)</summary>
+            <div className="mt-3 grid gap-3">
+              <input name="supplier_info" className="input" placeholder="Nom du magasin / fournisseur, n° de commande" />
+              <input name="supplier_contact" className="input" placeholder="Contact du fournisseur : téléphone, WhatsApp, WeChat, e-mail" />
+              <input name="supplier_address" className="input" placeholder="Adresse du fournisseur" />
+              <span className="hint">Visible par l’importateur seulement après acceptation de votre commande.</span>
+            </div>
+          </details>
+          {type === 'buy_advance' && (
+            <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-900 ring-1 ring-amber-200">
+              <b>Important :</b> avant l’achat, vous payez à l’importateur la <b>totalité de la marchandise</b> (articles et frais sur place) et la
+              commission d’achat. Il achète seulement après avoir confirmé votre paiement, et vous envoie le ticket de caisse. Le transport se
+              paie à la remise.
+            </p>
           )}
         </div>
       )}
 
       <label className="block">
-        <span className="label">Photo ou capture (facultatif)</span>
-        <input type="file" name="attachments" accept="image/*,application/pdf" className="input" />
+        <span className="label">{type === 'transport' ? 'Photo (facultatif)' : 'Photos, facture pro forma, documents du fournisseur (facultatif)'}</span>
+        <input type="file" name="attachments" multiple accept="image/*,application/pdf" className="input" />
       </label>
 
       <div className="grid gap-3 sm:grid-cols-2">
@@ -138,14 +160,17 @@ export function GuestOrderForm({
         <div className="flex justify-between"><span className="text-ink-soft">Transport ({totals.billableKg} kg)</span><span>{fmt(totals.transportClient)}</span></div>
         {type === 'buy_advance' && (
           <>
-            <div className="flex justify-between"><span className="text-ink-soft">Articles ({goods || 0} {currency})</span><span>{fmt(totals.goodsDa)}</span></div>
+            <div className="flex justify-between"><span className="text-ink-soft">Marchandise ({goods || 0} {currency})</span><span>{fmt(totals.goodsDa)}</span></div>
             <div className="flex justify-between"><span className="text-ink-soft">Commission d’achat</span><span>{fmt(totals.purchaseClient)}</span></div>
           </>
         )}
         <div className="flex justify-between"><span className="text-ink-soft">Frais de service</span><span>{fmt(totals.serviceFee)}</span></div>
         <div className="mt-2 flex justify-between border-t border-slate-200 pt-2 text-lg font-bold"><span>Total estimé</span><span className="text-brand-600">{fmt(totals.total)}</span></div>
         {type === 'buy_advance' && (
-          <p className="mt-2 text-xs text-amber-800">Vous avancez {fmt(totals.goodsPayment)} pour l’achat, puis le reste à la remise.</p>
+          <div className="mt-2 space-y-1 rounded-lg bg-white p-2 text-xs ring-1 ring-slate-200">
+            <div className="flex justify-between"><span>1. Avant l’achat (marchandise + commission)</span><b>{fmt(totals.goodsPayment)}</b></div>
+            <div className="flex justify-between"><span>2. À la remise (transport + frais)</span><b>{fmt(totals.total - totals.goodsPayment)}</b></div>
+          </div>
         )}
       </div>
 

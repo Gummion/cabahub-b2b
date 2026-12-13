@@ -41,12 +41,15 @@ export function OrderForm({
   const [type, setType] = useState<string>('transport');
   const [weight, setWeight] = useState<string>('5');
   const [items, setItems] = useState<Item[]>([emptyItem()]);
+  const [fees, setFees] = useState('');
 
   const route = routes.find((r) => r.id === routeId);
   const routeTrips = trips.filter((t) => t.route_id === routeId);
   const trip = trips.find((t) => t.id === tripId);
   const pricing = trip?.pricing ?? route?.pricing;
-  const goods = items.reduce((s, i) => s + (Number(i.qty.replace(',', '.')) || 0) * (Number(i.price.replace(',', '.')) || 0), 0);
+  const goods =
+    items.reduce((s, i) => s + (Number(i.qty.replace(',', '.')) || 0) * (Number(i.price.replace(',', '.')) || 0), 0) +
+    (type === 'buy_advance' ? Number(fees.replace(',', '.')) || 0 : 0);
   const totals = useMemo(
     () =>
       pricing
@@ -138,12 +141,26 @@ export function OrderForm({
               <input name="est_weight_kg" value={weight} onChange={(e) => setWeight(e.target.value)} inputMode="decimal" required className="input" />
               <span className="hint block">Le poids réel est pesé par l’importateur. S’il est plus élevé, vous devrez l’accepter.</span>
             </label>
-            {type === 'buy_paid' && (
+            {type === 'buy_advance' && (
               <label className="block">
-                <span className="label">Fournisseur et n° de commande</span>
-                <input name="supplier_info" className="input" placeholder="Nom du magasin, adresse, n° de commande" />
+                <span className="label">Frais sur place ({route?.currency})</span>
+                <input name="local_fees" value={fees} onChange={(e) => setFees(e.target.value)} inputMode="decimal" className="input" placeholder="Livraison du fournisseur, taxi…" />
+                <span className="hint block">Ajoutés à la marchandise que vous payez avant l’achat.</span>
               </label>
             )}
+          </div>
+          {type !== 'transport' && (
+            <div className="mt-4 rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200">
+              <div className="text-sm font-semibold">Fournisseur</div>
+              <p className="hint mb-3">Pour faciliter le travail de l’importateur. Visible par lui seulement après acceptation.</p>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <input name="supplier_info" className="input" placeholder="Magasin / fournisseur, n° de commande" />
+                <input name="supplier_contact" className="input" placeholder="Téléphone, WhatsApp, WeChat, e-mail" />
+                <input name="supplier_address" className="input" placeholder="Adresse du fournisseur" />
+              </div>
+            </div>
+          )}
+          <div className="hidden">
           </div>
         </section>
 
@@ -199,7 +216,7 @@ export function OrderForm({
               <div className="flex justify-between"><dt className="text-ink-soft">Transport ({totals.billableKg} kg)</dt><dd>{fmt(totals.transportClient)}</dd></div>
               {type === 'buy_advance' && (
                 <>
-                  <div className="flex justify-between"><dt className="text-ink-soft">Achats ({goods} {route?.currency})</dt><dd>{fmt(totals.goodsDa)}</dd></div>
+                  <div className="flex justify-between"><dt className="text-ink-soft">Marchandise ({goods} {route?.currency})</dt><dd>{fmt(totals.goodsDa)}</dd></div>
                   <div className="flex justify-between"><dt className="text-ink-soft">Commission d’achat</dt><dd>{fmt(totals.purchaseClient)}</dd></div>
                 </>
               )}
@@ -207,7 +224,7 @@ export function OrderForm({
               <div className="flex justify-between border-t border-slate-200 pt-3 text-lg font-bold"><dt>Total</dt><dd className="text-brand-600">{fmt(totals.total)}</dd></div>
               {type === 'buy_advance' && (
                 <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">
-                  Vous paierez {fmt(totals.goodsPayment)} à l’importateur avant l’achat, puis le reste à la remise.
+                  Avant l’achat, vous payez à l’importateur la <b>totalité de la marchandise</b> et la commission : {fmt(totals.goodsPayment)}. Le reste ({fmt(totals.total - totals.goodsPayment)}) se paie à la remise.
                 </p>
               )}
               <p className="text-xs text-ink-soft">

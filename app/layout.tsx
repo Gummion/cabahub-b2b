@@ -4,6 +4,7 @@ import './globals.css';
 import { FileCompressor } from '@/components/FileCompressor';
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://www.cabahub2b.com'),
   title: { default: 'CabaHub B2B — vos kilos de bagage, au prix juste', template: '%s · CabaHub B2B' },
   description:
     'CabaHub met en relation les boutiques et entreprises avec des micro-importateurs vérifiés qui voyagent : transport au kilo et achats à l’étranger, à prix fixes.',

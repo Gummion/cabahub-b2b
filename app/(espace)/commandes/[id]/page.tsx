@@ -3,11 +3,13 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import {
   acceptOrder, adminOrderUpdate, advanceOrder, approveChange, cancelOrder, confirmPayment, rateOrder,
-  refuseOrder, reportProblem, requestContact, sendMessage, sendProof, toggleItem,
+  confirmGuestOrder, refuseOrder, reportProblem, requestContact, sendMessage, sendProof, toggleItem, uploadMandate,
 } from '@/app/actions/orders';
+import { ChatAutoRefresh, ChatComposer } from '@/components/Chat';
+import { SITE_URL, waLink } from '@/lib/site';
 import { Alert, Badge, Flash, Section, StatusBadge } from '@/components/ui';
 import { alias, isAdmin, requireUser } from '@/lib/auth';
-import { qp } from '@/lib/db';
+import { one, qp } from '@/lib/db';
 import { d, da, dt, kg, n, ORDER_STATUS, ORDER_TYPES, PAY_STATUS } from '@/lib/format';
 import { canView, loadOrder, nextStatus, STEP_HELP, steps } from '@/lib/orders';
 import { orderTotals } from '@/lib/pricing';
@@ -30,15 +32,22 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
     qp(`SELECT e.*, f.name AS file_name, f.mime AS file_mime, us.role AS actor_role, us.id AS actor_uid FROM order_events e
         LEFT JOIN files f ON f.id = e.file_id LEFT JOIN users us ON us.id = e.actor_id WHERE e.order_id = $1 ORDER BY e.created_at`, [o.id]),
     qp('SELECT p.*, f.name AS file_name FROM payments p LEFT JOIN files f ON f.id = p.proof_file WHERE p.order_id = $1 ORDER BY p.kind DESC', [o.id]),
-    qp(`SELECT m.*, us.role AS sender_role FROM messages m JOIN users us ON us.id = m.sender_id WHERE m.order_id = $1 ORDER BY m.created_at`, [o.id]),
+    qp(`SELECT m.*, us.role AS sender_role, f.name AS file_name FROM messages m JOIN users us ON us.id = m.sender_id
+        LEFT JOIN files f ON f.id = m.file_id WHERE m.order_id = $1 ORDER BY m.created_at`, [o.id]),
     qp(`SELECT id, name, mime, kind, created_at FROM files WHERE order_id = $1 AND kind = 'piece_commande' ORDER BY id`, [o.id]),
     qp(`SELECT * FROM contact_requests WHERE order_id = $1 ORDER BY id DESC LIMIT 1`, [o.id]),
     u.role === 'importer' || admin
       ? qp(`SELECT t.*, u.company FROM trips t JOIN users u ON u.id = t.importer_id WHERE t.route_id = $1 AND t.status IN ('published','full') ${admin ? '' : 'AND t.importer_id = $2'} ORDER BY t.depart_date`, admin ? [o.route_id] : [o.route_id, u.id])
       : Promise.resolve([]),
   ]);
+  await qp('UPDATE messages SET read_at = now() WHERE order_id = $1 AND sender_id <> $2 AND read_at IS NULL', [o.id, u.id]);
   const t = orderTotals(o);
   const nxt = nextStatus(o);
+  const isBuy = o.type !== 'transport';
+  const supplierVisible = admin || isClient || (isImporter && o.status !== 'open');
+  const mandate = isBuy && o.mandate_file ? await one('SELECT id, name FROM files WHERE id = $1', [o.mandate_file]) : null;
+  const waText = `Bonjour ${o.guest_name ?? o.client_company}, ici l’équipe CabaHub. Nous avons bien reçu votre commande ${o.number} (${o.origin_city} → ${o.dest_city}, ${n(o.est_weight_kg)} kg, total estimé ${n(t.total)} DA). Pouvez-vous nous la confirmer ? Suivi : ${SITE_URL}/suivi/${o.public_token}`;
+  const wa = admin ? waLink(o.client_phone, waText) : null;
   const flow = steps(o.type);
   const reached = new Set(events.map((e) => e.status).filter(Boolean));
   const curIdx = flow.indexOf(o.status);
@@ -84,12 +93,27 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       </div>
       <Flash sp={sp} />
       {admin && o.source === 'landing' && (
-        <div className="mb-5 rounded-xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200">
-          <b>Commande sans compte</b> envoyée depuis la page du voyage : {o.guest_name}
-          {o.guest_wilaya && <>, {o.guest_wilaya}</>}. Appelez le client pour la confirmer avant que l’importateur l’accepte.
+        <div className={`mb-5 rounded-xl p-4 text-sm ring-1 ${o.guest_confirmed_at ? 'bg-emerald-50 text-emerald-900 ring-emerald-200' : 'bg-amber-50 text-amber-900 ring-amber-200'}`}>
+          <div>
+            <b>Commande sans compte</b> : {o.guest_name}{o.guest_wilaya && <>, {o.guest_wilaya}</>}, {o.client_phone}.{' '}
+            {o.guest_confirmed_at ? <>Confirmée le {dt(o.guest_confirmed_at)}.</> : <>À confirmer avec le client : l’importateur ne peut pas l’accepter avant.</>}
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className="btn-sm inline-flex items-center gap-1.5 rounded-lg bg-[#25D366] px-3 py-1.5 font-semibold text-white">WhatsApp au client</a>}
+            {o.client_phone && <a href={`tel:${o.client_phone}`} className="btn-secondary btn-sm">Appeler</a>}
+            {!o.guest_confirmed_at && (
+              <form action={confirmGuestOrder} className="flex gap-2">
+                <input type="hidden" name="order_id" value={o.id} />
+                <input type="hidden" name="channel" value="WhatsApp ou téléphone" />
+                <button className="btn-primary btn-sm">Client joint : commande confirmée</button>
+              </form>
+            )}
+          </div>
         </div>
       )}
-
+      {!admin && u.role === 'importer' && o.source === 'landing' && !o.guest_confirmed_at && (
+        <div className="mb-5"><Alert tone="amber">CabaHub confirme d’abord cette commande avec le client. Vous pourrez l’accepter juste après.</Alert></div>
+      )}
       {o.approval_needed && (
         <div className="mb-6">
           <Alert tone="amber">
@@ -194,8 +218,52 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
             )}
           </Section>
 
+          {isBuy && o.importer_id && (canAct || isClient) && (
+            <Section title="Document d’achat (micro-importation)">
+              <p className="muted">
+                Avant d’acheter, l’importateur imprime le <b>bon de commande et mandat d’achat</b> généré par CabaHub, le signe, y appose son cachet
+                et le dépose ici. Il lui sert de justificatif pour la déclaration préalable des marchandises et le paiement avec sa carte
+                internationale adossée à son compte devises BEA (décret exécutif n° 25-170).
+              </p>
+              <div className="mt-4 flex flex-wrap items-center gap-3">
+                <a href={`/api/pdf/commande/${o.id}?doc=mandat`} target="_blank" className="btn-secondary">1. Télécharger le document à imprimer</a>
+                {mandate ? (
+                  <a href={`/api/files/${mandate.id}`} target="_blank" className="btn-secondary">✓ Document cacheté : voir</a>
+                ) : (
+                  <Badge tone="amber">Document cacheté pas encore déposé</Badge>
+                )}
+              </div>
+              {canAct && (
+                <form action={uploadMandate} className="mt-4 flex flex-wrap items-end gap-3 rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200">
+                  <input type="hidden" name="order_id" value={o.id} />
+                  <label className="block min-w-60 flex-1">
+                    <span className="label">2. {mandate ? 'Remplacer le' : 'Déposer le'} document signé et cacheté</span>
+                    <input type="file" name="mandate" required accept="image/*,application/pdf" capture="environment" className="input" />
+                  </label>
+                  <button className="btn-primary">Enregistrer</button>
+                </form>
+              )}
+              {canAct && !mandate && ['accepted', 'goods_paid'].includes(o.status) && (
+                <p className="mt-2 text-xs text-ink-soft">L’étape « Achetée » est bloquée tant que ce document n’est pas déposé.</p>
+              )}
+            </Section>
+          )}
+
+          {isBuy && supplierVisible && (o.supplier_info || o.supplier_contact || o.supplier_address) && (
+            <Section title="Fournisseur">
+              <dl className="grid gap-2 text-sm sm:grid-cols-[160px_1fr]">
+                {o.supplier_info && <><dt className="text-ink-soft">Fournisseur, n° de commande</dt><dd>{o.supplier_info}</dd></>}
+                {o.supplier_contact && <><dt className="text-ink-soft">Contact</dt><dd className="font-medium">{o.supplier_contact}</dd></>}
+                {o.supplier_address && <><dt className="text-ink-soft">Adresse</dt><dd>{o.supplier_address}</dd></>}
+              </dl>
+              <p className="mt-3 text-xs text-ink-soft">Les documents du fournisseur (facture pro forma, liste, photos) sont dans les pièces jointes ci-dessous.</p>
+            </Section>
+          )}
+          {isBuy && u.role === 'importer' && o.status === 'open' && (o.supplier_contact || o.supplier_address) && (
+            <p className="muted">Le contact et l’adresse du fournisseur s’affichent dès que vous acceptez la commande.</p>
+          )}
+
           <Section title={o.type === 'transport' ? 'Contenu' : 'Articles'}>
-            {o.supplier_info && <p className="mb-3 text-sm"><b>Fournisseur :</b> {o.supplier_info}</p>}
             {items.length === 0 ? <p className="muted">Aucun article détaillé.</p> : (
               <div className="overflow-x-auto">
                 <table className="table">
@@ -238,8 +306,12 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
 
           {(o.importer_id || admin) && (
             <Section title="Messages">
-              <div id="messages" className="max-h-[420px] space-y-3 overflow-y-auto">
-                {messages.length === 0 && <p className="muted">Aucun message. Les coordonnées (téléphone, e-mail, réseaux) sont masquées automatiquement.</p>}
+              <p className="mb-3 rounded-lg bg-slate-50 p-3 text-xs text-ink-soft">
+                Échangez ici sur les articles, le fournisseur, les photos et les remplacements. Les téléphones, e-mails et réseaux sont masqués
+                automatiquement : CabaHub suit la conversation et peut autoriser le partage si nécessaire.
+              </p>
+              <div id="messages" className="max-h-[480px] space-y-3 overflow-y-auto">
+                {messages.length === 0 && <p className="muted">Aucun message pour l’instant.</p>}
                 {messages.map((m) => {
                   const mine = m.sender_id === u.id;
                   return (
@@ -247,6 +319,8 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                       <div className={`max-w-[80%] rounded-2xl px-4 py-2 text-sm ${mine ? 'bg-brand-600 text-white' : m.sender_role === 'admin' || m.sender_role === 'superadmin' ? 'bg-amber-50 ring-1 ring-amber-200' : 'bg-slate-100'}`}>
                         <div className={`text-[11px] ${mine ? 'text-white/70' : 'text-ink-soft'}`}>{who(m.sender_role, m.sender_id)} · {dt(m.created_at)}{m.masked && ' · masqué'}</div>
                         <div className="whitespace-pre-wrap">{m.body}</div>
+                        {m.file_id && <a href={`/api/files/${m.file_id}`} target="_blank" className={`mt-1 block text-xs underline ${mine ? 'text-white' : 'text-brand-700'}`}>📎 {m.file_name ?? 'pièce jointe'}</a>}
+                        {mine && <div className="mt-0.5 text-right text-[10px] text-white/70">{m.read_at ? 'Vu ✓✓' : 'Envoyé ✓'}</div>}
                         {admin && m.original_body && <div className="mt-1 border-t border-amber-300 pt-1 text-xs text-red-700">Original : {m.original_body}</div>}
                       </div>
                     </div>
@@ -254,12 +328,9 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                 })}
               </div>
               {o.status !== 'cancelled' && (
-                <form action={sendMessage} className="mt-4 flex gap-2">
-                  <input type="hidden" name="order_id" value={o.id} />
-                  <input name="body" placeholder="Votre message…" className="input" autoComplete="off" />
-                  <button className="btn-primary">Envoyer</button>
-                </form>
+                <ChatComposer action={sendMessage} orderId={o.id} role={admin ? 'admin' : isImporter ? 'importer' : 'client'} />
               )}
+              <ChatAutoRefresh />
             </Section>
           )}
         </div>
@@ -270,7 +341,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
               {(isClient || admin) && (
                 <>
                   <div className="flex justify-between"><dt className="text-ink-soft">Transport ({kg(t.billableKg)})</dt><dd>{da(t.transportClient)}</dd></div>
-                  {o.type === 'buy_advance' && <div className="flex justify-between"><dt className="text-ink-soft">Achats ({n(o.goods_actual_foreign ?? o.goods_est_foreign, 2)} {o.currency})</dt><dd>{da(t.goodsDa)}</dd></div>}
+                  {o.type === 'buy_advance' && <div className="flex justify-between"><dt className="text-ink-soft">Marchandise ({n(o.goods_actual_foreign ?? o.goods_est_foreign, 2)} {o.currency}{Number(o.local_fees_foreign) > 0 ? `, dont ${n(o.local_fees_foreign, 2)} de frais sur place` : ''})</dt><dd>{da(t.goodsDa)}</dd></div>}
                   {o.type === 'buy_advance' && <div className="flex justify-between"><dt className="text-ink-soft">Commission d’achat</dt><dd>{da(t.purchaseClient)}</dd></div>}
                   <div className="flex justify-between"><dt className="text-ink-soft">Frais de service</dt><dd>{da(t.serviceFee)}</dd></div>
                   {t.adjustment !== 0 && <div className="flex justify-between"><dt className="text-ink-soft">Ajustement ({o.adjustment_reason})</dt><dd>{da(t.adjustment)}</dd></div>}

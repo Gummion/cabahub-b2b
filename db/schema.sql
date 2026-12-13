@@ -296,3 +296,12 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT 'app';
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS guest_name TEXT;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS guest_wilaya TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS password_unset BOOLEAN NOT NULL DEFAULT false;
+
+-- Achat pour moi : frais sur place, fournisseur, mandat cacheté ; messagerie enrichie ; confirmation WhatsApp
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS local_fees_foreign NUMERIC NOT NULL DEFAULT 0;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS supplier_contact TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS supplier_address TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS guest_confirmed_at TIMESTAMPTZ;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS mandate_file INT;
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS file_id INT;
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS read_at TIMESTAMPTZ;

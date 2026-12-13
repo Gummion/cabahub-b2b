@@ -5,6 +5,7 @@ import { requireAdmin } from '@/lib/auth';
 import { qp } from '@/lib/db';
 import { d, da, dt, n } from '@/lib/format';
 import { getSettings } from '@/lib/pricing';
+import { SITE_URL, waLink } from '@/lib/site';
 
 export const metadata = { title: 'À traiter' };
 
@@ -28,9 +29,16 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
     (SELECT COUNT(*) FROM trips WHERE status IN ('published','full') AND depart_date BETWEEN CURRENT_DATE AND CURRENT_DATE + 7)::int AS departs,
     (SELECT COUNT(*) FROM users WHERE role IN ('client','importer'))::int AS users`);
   const rates = await qp('SELECT * FROM currencies ORDER BY code');
+  const guests = await qp(
+    `SELECT o.id, o.number, o.guest_name, o.guest_wilaya, o.public_token, o.total_client_da, o.est_weight_kg, o.created_at, c.phone,
+       r.origin_city, r.dest_city
+     FROM orders o JOIN users c ON c.id = o.client_id JOIN routes r ON r.id = o.route_id
+     WHERE o.source = 'landing' AND o.guest_confirmed_at IS NULL AND o.status = 'open' ORDER BY o.created_at`,
+  );
   const stale = rates.filter((r) => Date.now() - new Date(r.updated_at).getTime() > s.rate_alert_hours * 3600 * 1000);
   const log = await qp(`SELECT a.*, us.company FROM audit_log a LEFT JOIN users us ON us.id = a.actor_id ORDER BY a.created_at DESC LIMIT 12`);
   const todo: [string, number, string][] = [
+    ['Commandes sans compte à confirmer (WhatsApp)', guests.length, '/admin#a-confirmer'],
     ['Litiges à trancher', c.litiges, '/admin/commandes?statut=disputed'],
     ['Paiements contestés', c.paiements_contestes, '/admin/commandes?statut=disputed'],
     ['Commandes sans importateur depuis 48 h', c.sans_importateur, '/admin/commandes?statut=open'],
@@ -53,6 +61,32 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
         <Stat label="Commissions CabaHub (remises)" value={da(c.commissions)} hint={`${da(c.encaisse)} déjà réglés`} href="/admin/soldes" />
         <Stat label="Départs dans 7 jours" value={c.departs} hint={`${c.users} utilisateurs`} href="/admin/voyages" />
       </div>
+      {guests.length > 0 && (
+        <div id="a-confirmer" className="mb-6 scroll-mt-20">
+          <Section title={`Commandes sans compte à confirmer (${guests.length})`}>
+            <ul className="divide-y divide-slate-100">
+              {guests.map((g) => {
+                const wa = waLink(
+                  g.phone,
+                  `Bonjour ${g.guest_name ?? ''}, ici l’équipe CabaHub. Nous avons bien reçu votre commande ${g.number} (${g.origin_city} → ${g.dest_city}, ${n(g.est_weight_kg)} kg, total estimé ${n(g.total_client_da)} DA). Pouvez-vous nous la confirmer ? Suivi : ${SITE_URL}/suivi/${g.public_token}`,
+                );
+                return (
+                  <li key={g.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                    <div>
+                      <Link href={`/commandes/${g.id}`} className="font-semibold hover:text-brand-600">{g.number}</Link>{' '}
+                      <span className="muted">· {g.guest_name} · {g.guest_wilaya} · {g.phone} · {g.origin_city} → {g.dest_city} · {dt(g.created_at)}</span>
+                    </div>
+                    <div className="flex gap-2">
+                      {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className="rounded-lg bg-[#25D366] px-3 py-1.5 text-sm font-semibold text-white">WhatsApp</a>}
+                      <Link href={`/commandes/${g.id}`} className="btn-secondary btn-sm">Ouvrir</Link>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </Section>
+        </div>
+      )}
       <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
         <Section title="File d’attente">
           <ul className="divide-y divide-slate-100">
