@@ -16,7 +16,7 @@ export default async function EspaceLayout({ children }: { children: React.React
       {missing.length > 0 && (
         <div className="mb-6">
           <Alert tone="amber">
-            Pour continuer à commander ou publier des voyages, complétez votre profil : {missing.join(', ')}.{' '}
+            Pour faire vérifier votre compte par CabaHub, complétez votre profil : {missing.join(', ')}.{' '}
             <Link href="/profil" className="font-semibold underline">Compléter</Link>
           </Alert>
         </div>

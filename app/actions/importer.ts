@@ -2,7 +2,6 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { missingFields } from './auth';
 import { isAdmin, requireUser } from '@/lib/auth';
 import { one, qp } from '@/lib/db';
 import { getSettings, importerBalance, resolvePricing } from '@/lib/pricing';
@@ -24,8 +23,6 @@ export async function createTrip(fd: FormData) {
   const imp = await one(`SELECT * FROM users WHERE id = $1 AND role = 'importer'`, [importerId]);
   if (!imp) fail(formPath, 'Choisissez un importateur.');
   if (!admin) {
-    const miss = await missingFields(imp as never);
-    if (miss.length) fail(formPath, 'Complétez d’abord votre profil : ' + miss.join(', '));
     const s = await getSettings();
     const bal = await importerBalance(u.id, s.settlement_days);
     if (bal.overdue > 0) fail(formPath, 'Votre solde CabaHub est en retard. Réglez-le pour publier un nouveau voyage.');

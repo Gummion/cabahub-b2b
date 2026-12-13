@@ -83,6 +83,12 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
         </div>
       </div>
       <Flash sp={sp} />
+      {admin && o.source === 'landing' && (
+        <div className="mb-5 rounded-xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200">
+          <b>Commande sans compte</b> envoyée depuis la page du voyage : {o.guest_name}
+          {o.guest_wilaya && <>, {o.guest_wilaya}</>}. Appelez le client pour la confirmer avant que l’importateur l’accepte.
+        </div>
+      )}
 
       {o.approval_needed && (
         <div className="mb-6">

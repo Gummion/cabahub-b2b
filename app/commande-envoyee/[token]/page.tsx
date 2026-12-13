@@ -1,0 +1,75 @@
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { setGuestPassword } from '@/app/actions/orders';
+import { Logo } from '@/components/brand';
+import { Flash } from '@/components/ui';
+import { getUser } from '@/lib/auth';
+import { one } from '@/lib/db';
+import { d, n, ORDER_TYPES } from '@/lib/format';
+
+export const dynamic = 'force-dynamic';
+export const metadata = { title: 'Commande envoyée', robots: { index: false } };
+
+export default async function OrderSent({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ token: string }>;
+  searchParams: Promise<Record<string, string>>;
+}) {
+  const [{ token }, sp] = await Promise.all([params, searchParams]);
+  const o = await one(
+    `SELECT o.id, o.number, o.type, o.client_id, o.total_client_da, o.est_weight_kg, o.guest_name, r.origin_city, r.dest_city, t.depart_date
+     FROM orders o JOIN routes r ON r.id = o.route_id LEFT JOIN trips t ON t.id = o.trip_id WHERE o.public_token = $1`,
+    [token],
+  );
+  if (!o) notFound();
+  const u = await getUser();
+  const canSetPw = !!u && u.password_unset && u.id === o.client_id;
+  return (
+    <div className="min-h-screen bg-slate-50">
+      <header className="border-b border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-xl items-center px-4 py-3">
+          <Link href="/"><Logo className="h-10" /></Link>
+        </div>
+      </header>
+      <main className="mx-auto max-w-xl space-y-5 px-4 py-8">
+        <div className="card p-6 text-center sm:p-8">
+          <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-emerald-100 text-3xl text-emerald-700">✓</div>
+          <h1 className="h1 mt-4">Merci {o.guest_name ?? ''}, commande reçue !</h1>
+          <p className="muted mt-2">CabaHub vous appelle très vite pour la confirmer. Gardez votre téléphone à portée de main.</p>
+          <div className="mt-6 rounded-xl bg-slate-50 p-4 text-left text-sm ring-1 ring-slate-200">
+            <div className="flex justify-between"><span className="text-ink-soft">Numéro</span><b>{o.number}</b></div>
+            <div className="flex justify-between"><span className="text-ink-soft">Voyage</span><span>{o.origin_city} → {o.dest_city}{o.depart_date ? `, ${d(o.depart_date)}` : ''}</span></div>
+            <div className="flex justify-between"><span className="text-ink-soft">Type</span><span>{ORDER_TYPES[o.type]}</span></div>
+            <div className="flex justify-between"><span className="text-ink-soft">Poids estimé</span><span>{n(o.est_weight_kg)} kg</span></div>
+            <div className="mt-2 flex justify-between border-t border-slate-200 pt-2 text-base font-bold"><span>Total estimé</span><span className="text-brand-600">{n(o.total_client_da)} DA</span></div>
+          </div>
+          <Link href={`/suivi/${token}`} className="btn-secondary mt-5 w-full">Suivre ma commande</Link>
+          <p className="hint mt-2">Gardez ce lien : il permet de suivre la commande sans vous connecter.</p>
+        </div>
+
+        {canSetPw ? (
+          <div className="card p-6">
+            <h2 className="h2">Choisissez un mot de passe</h2>
+            <p className="muted mt-1">Pour envoyer vos preuves de paiement, discuter avec CabaHub et retrouver vos commandes. Votre identifiant est votre numéro de téléphone.</p>
+            <div className="mt-4">
+              <Flash sp={sp} />
+              <form action={setGuestPassword} className="space-y-3">
+                <input type="hidden" name="token" value={token} />
+                <input name="new_password" type="password" minLength={8} required className="input" placeholder="Mot de passe (8 caractères minimum)" autoComplete="new-password" />
+                <input name="confirm_password" type="password" minLength={8} required className="input" placeholder="Confirmez le mot de passe" autoComplete="new-password" />
+                <button className="btn-primary w-full py-3">Activer mon espace client</button>
+              </form>
+            </div>
+          </div>
+        ) : (
+          <div className="card p-6 text-center">
+            <p className="muted">Vous avez déjà un compte CabaHub avec ce numéro : la commande y a été ajoutée.</p>
+            <Link href="/connexion" className="btn-primary mt-4">Me connecter</Link>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}

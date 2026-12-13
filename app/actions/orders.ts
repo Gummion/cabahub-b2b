@@ -2,13 +2,13 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { missingFields } from './auth';
-import { isAdmin, requireUser } from '@/lib/auth';
+import bcrypt from 'bcryptjs';
+import { createSession, getUser, isAdmin, requireUser } from '@/lib/auth';
 import { one, qp, Row } from '@/lib/db';
 import { ORDER_STATUS } from '@/lib/format';
 import { addEvent, canView, ensurePayments, loadOrder, nextStatus, recalc, tripRemainingKg } from '@/lib/orders';
 import { computeTotals, getSettings, importerBalance, resolvePricing } from '@/lib/pricing';
-import { audit, code4, maskContacts, notify, notifyAdmins, num, randomToken, saveFile, str } from '@/lib/util';
+import { audit, code4, maskContacts, normPhone, notify, notifyAdmins, num, randomToken, saveFile, str } from '@/lib/util';
 
 function fail(path: string, msg: string): never {
   redirect(`${path}${path.includes('?') ? '&' : '?'}err=${encodeURIComponent(msg)}`);
@@ -37,8 +37,23 @@ export async function createOrder(fd: FormData) {
   if (!admin && u.role !== 'client') fail(formPath, 'Seuls les clients peuvent commander.');
   const client = await one(`SELECT * FROM users WHERE id = $1 AND role = 'client'`, [clientId]);
   if (!client) fail(formPath, 'Choisissez un client.');
-  if (!admin && (await missingFields(client as never)).length) fail(formPath, 'Complétez d’abord votre profil.');
+  const r = await insertOrder(fd, { formPath, clientId, actorId: u.id, admin, source: 'app' });
+  redirect(`/commandes/${r.id}?ok=${encodeURIComponent('Commande ' + r.number + ' créée.')}`);
+}
 
+type OrderCtx = {
+  formPath: string;
+  clientId: number;
+  actorId: number;
+  admin: boolean;
+  source: 'app' | 'landing';
+  guestName?: string;
+  guestWilaya?: string;
+};
+
+/** Crée la commande (prix figé, lignes, pièces jointes, notifications). Renvoie id, numéro et jeton de suivi. */
+async function insertOrder(fd: FormData, ctx: OrderCtx) {
+  const { formPath, clientId, admin } = ctx;
   const type = str(fd.get('type'));
   if (!['transport', 'buy_paid', 'buy_advance'].includes(type)) fail(formPath, 'Choisissez le type de commande.');
   const tripId = Number(fd.get('trip_id')) || null;
@@ -95,12 +110,14 @@ export async function createOrder(fd: FormData) {
       'TMP-' + randomToken(6), randomToken(12), clientId, routeId, trip?.id ?? null, trip?.importer_id ?? null, type, weight, goods,
       pricing.currency, pricing.rateDa, pricing.importerRateDa, pricing.marginPct, pricing.purchasePct, pricing.purchaseMinDa,
       pricing.serviceFeeDa, pricing.minKg, t.total, t.importerEarn, t.cabahub, code4(),
-      str(fd.get('supplier_info')) || null, str(fd.get('notes')) || null, u.id,
+      str(fd.get('supplier_info')) || null, str(fd.get('notes')) || null, ctx.actorId,
     ],
   );
   const id = o!.id as number;
   const number = 'CB-' + String(id).padStart(5, '0');
-  await qp('UPDATE orders SET number = $1 WHERE id = $2', [number, id]);
+  await qp('UPDATE orders SET number = $1, source = $3, guest_name = $4, guest_wilaya = $5 WHERE id = $2', [
+    number, id, ctx.source, ctx.guestName ?? null, ctx.guestWilaya ?? null,
+  ]);
   for (const it of items) {
     await qp(
       'INSERT INTO order_items (order_id, label, url, qty, unit_price, details, replacement_ok) VALUES ($1,$2,$3,$4,$5,$6,$7)',
@@ -110,13 +127,18 @@ export async function createOrder(fd: FormData) {
   try {
     for (const f of fd.getAll('attachments')) {
       const saved = await saveFile(f, clientId, 'piece_commande', id);
-      if (saved) await addEvent(id, null, 'Pièce jointe ajoutée', u.id, saved.id);
+      if (saved) await addEvent(id, null, 'Pièce jointe ajoutée', ctx.actorId, saved.id);
     }
   } catch (e) {
-    await addEvent(id, null, 'Une pièce jointe a été refusée : ' + (e as Error).message, u.id);
+    await addEvent(id, null, 'Une pièce jointe a été refusée : ' + (e as Error).message, ctx.actorId);
   }
-  await addEvent(id, 'open', admin ? 'Commande créée par CabaHub pour le client' : 'Commande créée', u.id);
-  await audit(u.id, 'commande_creee', 'order', id, { number, type, total: t.total, on_behalf: admin });
+  await addEvent(
+    id,
+    'open',
+    admin ? 'Commande créée par CabaHub pour le client' : ctx.source === 'landing' ? 'Commande envoyée depuis la page du voyage (sans compte)' : 'Commande créée',
+    ctx.actorId,
+  );
+  await audit(ctx.actorId, 'commande_creee', 'order', id, { number, type, total: t.total, on_behalf: admin });
   if (trip) await notify(trip.importer_id, `Nouvelle commande ${number} sur votre voyage, à accepter`, `/commandes/${id}`);
   else {
     const imps = await qp(
@@ -126,7 +148,78 @@ export async function createOrder(fd: FormData) {
     for (const i of imps) await notify(i.importer_id, `Nouvelle commande ouverte ${number} sur votre trajet`, `/commandes/${id}`);
   }
   if (admin) await notify(clientId, `CabaHub a créé la commande ${number} pour vous. Vérifiez-la.`, `/commandes/${id}`);
-  redirect(`/commandes/${id}?ok=${encodeURIComponent('Commande ' + number + ' créée.')}`);
+  const tok = await one('SELECT public_token FROM orders WHERE id = $1', [id]);
+  return { id, number, token: tok!.public_token as string, total: t.total };
+}
+
+/* ---------------- Commande sans compte (page publique d’un voyage) ---------------- */
+
+export async function guestOrder(fd: FormData) {
+  const tripId = Number(fd.get('trip_id')) || 0;
+  const formPath = `/voyages/${tripId}`;
+  if (str(fd.get('website'))) redirect(formPath); // piège à robots
+  const name = str(fd.get('guest_name'));
+  const phone = normPhone(str(fd.get('guest_phone')));
+  const wilaya = str(fd.get('guest_wilaya'));
+  if (!tripId) redirect('/voyages');
+  if (name.length < 2) fail(formPath, 'Indiquez votre nom et prénom.');
+  if (!/^\+\d{11,14}$/.test(phone)) fail(formPath, 'Numéro de téléphone invalide. Exemple : 0555 12 34 56.');
+  if (!wilaya) fail(formPath, 'Choisissez votre wilaya.');
+  if (!fd.get('cgu')) fail(formPath, 'Merci d’accepter les conditions d’utilisation.');
+
+  let client = await one('SELECT * FROM users WHERE phone = $1', [phone]);
+  if (client && client.role !== 'client')
+    fail(formPath, 'Ce numéro est déjà lié à un compte importateur ou CabaHub. Connectez-vous pour commander.');
+  if (client && client.status !== 'active') fail(formPath, 'Ce compte est suspendu. Contactez CabaHub.');
+  const recent = await one(
+    `SELECT COUNT(*)::int AS c FROM orders o JOIN users u ON u.id = o.client_id
+     WHERE u.phone = $1 AND o.source = 'landing' AND o.created_at > now() - interval '1 hour'`,
+    [phone],
+  );
+  if (Number(recent?.c ?? 0) >= 5) fail(formPath, 'Trop de commandes envoyées depuis ce numéro. Réessayez dans une heure.');
+
+  let isNew = false;
+  if (!client) {
+    const cap = await one(`SELECT value FROM settings WHERE key = 'default_purchase_cap_eur'`);
+    client = await one(
+      `INSERT INTO users (role, phone, password_hash, company, full_name, wilaya, purchase_cap_eur, must_change_password, password_unset)
+       VALUES ('client',$1,$2,$3,$3,$4,$5,true,true) RETURNING *`,
+      [phone, await bcrypt.hash(randomToken(24), 10), name, wilaya, Number(cap?.value ?? 500)],
+    );
+    isNew = true;
+    await audit(client!.id, 'inscription', 'user', client!.id, { role: 'client', via: 'page_voyage' });
+  }
+  const r = await insertOrder(fd, {
+    formPath,
+    clientId: client!.id,
+    actorId: client!.id,
+    admin: false,
+    source: 'landing',
+    guestName: name,
+    guestWilaya: wilaya,
+  });
+  await notifyAdmins(`Commande sans compte ${r.number} : ${name}, ${phone}, ${wilaya}. À confirmer par téléphone.`, `/commandes/${r.id}`);
+  if (!isNew) await notify(client!.id, `Commande ${r.number} reçue depuis la page du voyage. Vérifiez-la.`, `/commandes/${r.id}`);
+  if (isNew) await createSession(client!.id, 'client');
+  redirect(`/commande-envoyee/${r.token}`);
+}
+
+/** Mot de passe choisi par un client qui a commandé sans compte. */
+export async function setGuestPassword(fd: FormData) {
+  const u = await getUser();
+  const token = str(fd.get('token'));
+  const back = `/commande-envoyee/${token}`;
+  if (!u || !u.password_unset) redirect('/connexion');
+  const pw = str(fd.get('new_password'));
+  if (pw.length < 8) fail(back, 'Le mot de passe doit faire au moins 8 caractères.');
+  if (pw !== str(fd.get('confirm_password'))) fail(back, 'Les deux mots de passe ne sont pas identiques.');
+  await qp('UPDATE users SET password_hash = $1, must_change_password = false, password_unset = false WHERE id = $2', [
+    await bcrypt.hash(pw, 10),
+    u.id,
+  ]);
+  await audit(u.id, 'mot_de_passe_initialise', 'user', u.id);
+  const o = await one('SELECT id FROM orders WHERE public_token = $1 AND client_id = $2', [token, u.id]);
+  redirect(o ? `/commandes/${o.id}?ok=${encodeURIComponent('Compte activé. Suivez votre commande ici.')}` : '/client');
 }
 
 /* ---------------- Importateur ---------------- */

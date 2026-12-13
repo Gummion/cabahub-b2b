@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import '@fontsource-variable/inter';
 import './globals.css';
+import { FileCompressor } from '@/components/FileCompressor';
 
 export const metadata: Metadata = {
   title: { default: 'CabaHub B2B — vos kilos de bagage, au prix juste', template: '%s · CabaHub B2B' },
@@ -19,7 +20,10 @@ export const viewport: Viewport = { themeColor: '#1463f3', width: 'device-width'
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="fr">
-      <body>{children}</body>
+      <body>
+        {children}
+        <FileCompressor />
+      </body>
     </html>
   );
 }

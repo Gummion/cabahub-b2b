@@ -45,7 +45,7 @@ export function TripCard({ t, clientRate, href }: { t: Row; clientRate?: number;
       </div>
       {href && (
         <Link href={href} className="btn-primary mt-4">
-          Réserver sur ce voyage
+          Commander sur ce voyage
         </Link>
       )}
     </div>

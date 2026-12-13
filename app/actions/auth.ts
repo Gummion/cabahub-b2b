@@ -34,11 +34,11 @@ export async function firstPasswordChange(fd: FormData) {
   const cur = str(fd.get('current_password'));
   const pw = str(fd.get('new_password'));
   const pw2 = str(fd.get('confirm_password'));
-  if (!(await bcrypt.compare(cur, u.password_hash))) back('/premiere-connexion', 'Le mot de passe reçu par e-mail est incorrect.');
+  if (!u.password_unset && !(await bcrypt.compare(cur, u.password_hash))) back('/premiere-connexion', 'Le mot de passe reçu par e-mail est incorrect.');
   if (pw.length < 8) back('/premiere-connexion', 'Le nouveau mot de passe doit faire au moins 8 caractères.');
   if (pw !== pw2) back('/premiere-connexion', 'Les deux mots de passe ne sont pas identiques.');
-  if (pw === cur) back('/premiere-connexion', 'Choisissez un mot de passe différent de celui reçu par e-mail.');
-  await qp('UPDATE users SET password_hash = $1, must_change_password = false WHERE id = $2', [await bcrypt.hash(pw, 10), u.id]);
+  if (!u.password_unset && pw === cur) back('/premiere-connexion', 'Choisissez un mot de passe différent de celui reçu par e-mail.');
+  await qp('UPDATE users SET password_hash = $1, must_change_password = false, password_unset = false WHERE id = $2', [await bcrypt.hash(pw, 10), u.id]);
   await audit(u.id, 'mot_de_passe_initialise', 'user', u.id);
   redirect(homeFor(u.role) + '?ok=' + encodeURIComponent('Mot de passe enregistré. Bienvenue sur CabaHub !'));
 }

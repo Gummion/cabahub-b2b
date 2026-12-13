@@ -290,3 +290,9 @@ CREATE TABLE audit_log (
 );
 CREATE INDEX audit_created ON audit_log(created_at DESC);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN NOT NULL DEFAULT false;
+
+-- Commandes sans compte (landing page voyage)
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT 'app';
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS guest_name TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS guest_wilaya TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS password_unset BOOLEAN NOT NULL DEFAULT false;
