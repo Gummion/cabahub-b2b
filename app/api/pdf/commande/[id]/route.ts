@@ -19,7 +19,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const doc = new URL(req.url).searchParams.get('doc') ?? 'devis';
   const u = await getUser();
   if (!u) return new NextResponse('Non autorisé', { status: 401 });
-  const o = await loadOrder(Number(id));
+  const o = await loadOrder((Number(id) || 0));
   if (!o || !(await canView(u, o))) return new NextResponse('Non autorisé', { status: 403 });
   if (!TITLES[doc]) return new NextResponse('Document inconnu', { status: 400 });
   const admin = isAdmin(u);

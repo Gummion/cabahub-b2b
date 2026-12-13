@@ -11,7 +11,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   if (!u) return new NextResponse('Non autorisé', { status: 401 });
   const t = await one(
     `SELECT t.*, r.origin_city, r.dest_city, us.company FROM trips t JOIN routes r ON r.id = t.route_id JOIN users us ON us.id = t.importer_id WHERE t.id = $1`,
-    [Number(id)],
+    [(Number(id) || 0)],
   );
   if (!t || !(isAdmin(u) || t.importer_id === u.id)) return new NextResponse('Non autorisé', { status: 403 });
   const orders = await qp(`SELECT * FROM orders WHERE trip_id = $1 AND status NOT IN ('cancelled','open') ORDER BY id`, [t.id]);

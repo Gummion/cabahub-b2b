@@ -82,7 +82,7 @@ export async function AppShell({ user, children }: { user: Row; children: React.
     <div className="min-h-screen lg:flex">
       <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col gap-6 border-r border-slate-200 bg-white p-4 lg:flex">
         <Link href="/" className="flex items-center gap-2 px-1">
-          <Logo className="h-8" />
+          <Logo className="h-10" />
           <span className="rounded-md bg-ink px-1.5 py-0.5 text-[10px] font-bold text-white">B2B</span>
         </Link>
         <div className="flex-1 overflow-y-auto">{nav}</div>
@@ -90,7 +90,7 @@ export async function AppShell({ user, children }: { user: Row; children: React.
       </aside>
       <header className="relative flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3 lg:hidden">
         <Link href="/" className="flex items-center gap-2">
-          <Logo className="h-8" />
+          <Logo className="h-10" />
         </Link>
         <MobileMenu>
           {nav}

@@ -15,7 +15,7 @@ export default async function ManageTrip({ params, searchParams }: { params: Pro
   const { id } = await params;
   const sp = await searchParams;
   const u = await requireUser(['importer']);
-  const [t] = await tripsWhere('t.id = $1', [Number(id)]);
+  const [t] = await tripsWhere('t.id = $1', [(Number(id) || 0)]);
   if (!t) notFound();
   if (!isAdmin(u) && t.importer_id !== u.id) redirect('/espace');
   const orders = await ordersWhere(`o.trip_id = $1 AND o.status <> 'cancelled'`, [t.id]);

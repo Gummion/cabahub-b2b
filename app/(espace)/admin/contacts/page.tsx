@@ -1,3 +1,4 @@
+import { DecisionButton } from '@/components/DecisionButton';
 import Link from 'next/link';
 import { decideContact } from '@/app/actions/admin';
 import { Empty, Flash, PageHeader, StatusBadge } from '@/components/ui';
@@ -34,8 +35,8 @@ export default async function Contacts({ searchParams }: { searchParams: Promise
                     {r.status === 'pending' ? (
                       <form action={decideContact} className="flex gap-2">
                         <input type="hidden" name="id" value={r.id} />
-                        <button name="decision" value="approve" className="btn-primary btn-sm">Autoriser</button>
-                        <button name="decision" value="reject" className="btn-secondary btn-sm">Refuser</button>
+                        <DecisionButton value="approve" className="btn-primary btn-sm">Autoriser</DecisionButton>
+                        <DecisionButton value="reject" className="btn-secondary btn-sm">Refuser</DecisionButton>
                       </form>
                     ) : <StatusBadge map={REQ_STATUS} value={r.status} />}
                   </td>

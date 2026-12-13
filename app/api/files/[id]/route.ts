@@ -7,7 +7,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const { id } = await params;
   const u = await getUser();
   if (!u) return new NextResponse('Non autorisé', { status: 401 });
-  const f = await one('SELECT id, owner_id, order_id, kind, name, mime, data FROM files WHERE id = $1', [Number(id)]);
+  const f = await one('SELECT id, owner_id, order_id, kind, name, mime, data FROM files WHERE id = $1', [(Number(id) || 0)]);
   if (!f) return new NextResponse('Introuvable', { status: 404 });
   let ok = isAdmin(u) || f.owner_id === u.id;
   if (!ok && f.order_id && f.kind !== 'profil') {

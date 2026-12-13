@@ -1,3 +1,4 @@
+import { DecisionButton } from '@/components/DecisionButton';
 import Link from 'next/link';
 import { decidePriceRequest } from '@/app/actions/admin';
 import { Empty, Flash, PageHeader, StatusBadge } from '@/components/ui';
@@ -39,10 +40,10 @@ export default async function PriceRequests({ searchParams }: { searchParams: Pr
                 <form action={decidePriceRequest} className="mt-4 flex flex-wrap items-end gap-2">
                   <input type="hidden" name="id" value={r.id} />
                   <input name="note" placeholder="Message à l’importateur" className="input max-w-xs" />
-                  <button name="decision" value="accept" className="btn-primary btn-sm">Accepter</button>
+                  <DecisionButton value="accept" className="btn-primary btn-sm">Accepter</DecisionButton>
                   <input name="counter_value" placeholder="Contre-proposition" className="input max-w-[150px]" />
-                  <button name="decision" value="counter" className="btn-secondary btn-sm">Contre-proposer</button>
-                  <button name="decision" value="refuse" className="btn-danger btn-sm">Refuser</button>
+                  <DecisionButton value="counter" className="btn-secondary btn-sm">Contre-proposer</DecisionButton>
+                  <DecisionButton value="refuse" className="btn-danger btn-sm">Refuser</DecisionButton>
                 </form>
               )}
               {r.admin_note && r.status !== 'pending' && <p className="mt-2 text-sm text-ink-soft">Réponse : {r.admin_note}</p>}

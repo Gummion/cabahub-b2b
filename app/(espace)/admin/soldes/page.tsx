@@ -1,3 +1,4 @@
+import { DecisionButton } from '@/components/DecisionButton';
 import Link from 'next/link';
 import { decideSettlement, recordSettlement } from '@/app/actions/admin';
 import { Flash, PageHeader, Section, StatusBadge } from '@/components/ui';
@@ -36,8 +37,8 @@ export default async function Soldes({ searchParams }: { searchParams: Promise<R
                         {x.status === 'submitted' ? (
                           <form action={decideSettlement} className="flex gap-1">
                             <input type="hidden" name="id" value={x.id} />
-                            <button name="decision" value="validate" className="btn-primary btn-sm">Valider</button>
-                            <button name="decision" value="reject" className="btn-secondary btn-sm">Refuser</button>
+                            <DecisionButton value="validate" className="btn-primary btn-sm">Valider</DecisionButton>
+                            <DecisionButton value="reject" className="btn-secondary btn-sm">Refuser</DecisionButton>
                           </form>
                         ) : <StatusBadge map={REQ_STATUS} value={x.status} />}
                       </td>

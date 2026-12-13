@@ -1,3 +1,4 @@
+import { DecisionButton } from '@/components/DecisionButton';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import {
@@ -17,7 +18,8 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const { id } = await params;
   const sp = await searchParams;
   const u = await requireUser();
-  const o = await loadOrder(Number(id));
+  if (!/^\d+$/.test(id)) notFound();
+  const o = await loadOrder((Number(id) || 0));
   if (!o) notFound();
   if (!(await canView(u, o))) redirect('/espace');
   const admin = isAdmin(u);
@@ -26,9 +28,9 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const [items, events, payments, messages, files, contactReq, myTrips] = await Promise.all([
     qp('SELECT * FROM order_items WHERE order_id = $1 ORDER BY id', [o.id]),
     qp(`SELECT e.*, f.name AS file_name, f.mime AS file_mime, us.role AS actor_role, us.id AS actor_uid FROM order_events e
-        LEFT JOIN files f ON f.id = e.file_id LEFT JOIN users us ON us.id = e.actor_id WHERE order_id = $1 ORDER BY e.created_at`, [o.id]),
-    qp('SELECT p.*, f.name AS file_name FROM payments p LEFT JOIN files f ON f.id = p.proof_file WHERE order_id = $1 ORDER BY kind DESC', [o.id]),
-    qp(`SELECT m.*, us.role AS sender_role FROM messages m JOIN users us ON us.id = m.sender_id WHERE order_id = $1 ORDER BY m.created_at`, [o.id]),
+        LEFT JOIN files f ON f.id = e.file_id LEFT JOIN users us ON us.id = e.actor_id WHERE e.order_id = $1 ORDER BY e.created_at`, [o.id]),
+    qp('SELECT p.*, f.name AS file_name FROM payments p LEFT JOIN files f ON f.id = p.proof_file WHERE p.order_id = $1 ORDER BY p.kind DESC', [o.id]),
+    qp(`SELECT m.*, us.role AS sender_role FROM messages m JOIN users us ON us.id = m.sender_id WHERE m.order_id = $1 ORDER BY m.created_at`, [o.id]),
     qp(`SELECT id, name, mime, kind, created_at FROM files WHERE order_id = $1 AND kind = 'piece_commande' ORDER BY id`, [o.id]),
     qp(`SELECT * FROM contact_requests WHERE order_id = $1 ORDER BY id DESC LIMIT 1`, [o.id]),
     u.role === 'importer' || admin
@@ -90,8 +92,8 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
             {(isClient || admin) && (
               <form action={approveChange} className="mt-3 flex gap-2">
                 <input type="hidden" name="order_id" value={o.id} />
-                <button name="decision" value="accept" className="btn-primary btn-sm">J’accepte</button>
-                <button name="decision" value="refuse" className="btn-danger btn-sm">Je refuse (CabaHub tranche)</button>
+                <DecisionButton value="accept" className="btn-primary btn-sm">J’accepte</DecisionButton>
+                <DecisionButton value="refuse" className="btn-danger btn-sm">Je refuse (CabaHub tranche)</DecisionButton>
               </form>
             )}
             {isImporter && <div className="mt-1 text-xs">En attente de l’accord du client. Vous ne pouvez pas passer à l’étape suivante d’ici là.</div>}
@@ -140,7 +142,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                 const evs = events.filter((e) => e.status === s);
                 return (
                   <li key={s} className="relative">
-                    <span className={`absolute -left-[33px] top-0.5 flex h-4 w-4 items-center justify-center rounded-full ring-4 ring-white ${done ? 'bg-brand-600' : 'bg-slate-300'}`} />
+                    <span className={`absolute -left-[31px] top-0.5 flex h-4 w-4 items-center justify-center rounded-full ring-4 ring-white ${done ? 'bg-brand-600' : 'bg-slate-300'}`} />
                     <div className={`text-sm font-semibold ${done ? '' : 'text-ink-soft'}`}>{ORDER_STATUS[s]?.label}</div>
                     {evs.map((e) => (
                       <div key={e.id} className="mt-0.5 text-xs text-ink-soft">
@@ -310,8 +312,8 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                       <form action={confirmPayment} className="mt-3 flex flex-wrap gap-2">
                         <input type="hidden" name="order_id" value={o.id} />
                         <input type="hidden" name="payment_id" value={p.id} />
-                        <button name="decision" value="confirm" className="btn-primary btn-sm">J’ai reçu l’argent</button>
-                        {p.status === 'proof_sent' && <button name="decision" value="dispute" className="btn-ghost btn-sm">Pas reçu</button>}
+                        <DecisionButton value="confirm" className="btn-primary btn-sm">J’ai reçu l’argent</DecisionButton>
+                        {p.status === 'proof_sent' && <DecisionButton value="dispute" className="btn-ghost btn-sm">Pas reçu</DecisionButton>}
                       </form>
                     )}
                   </div>

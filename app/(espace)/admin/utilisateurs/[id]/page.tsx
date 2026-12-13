@@ -15,7 +15,7 @@ export default async function UserDetail({ params, searchParams }: { params: Pro
   const { id } = await params;
   const sp = await searchParams;
   const me = await requireAdmin();
-  const u = await one('SELECT * FROM users WHERE id = $1', [Number(id)]);
+  const u = await one('SELECT * FROM users WHERE id = $1', [(Number(id) || 0)]);
   if (!u) notFound();
   const rules = u.role === 'client' || u.role === 'importer' ? await qp('SELECT * FROM field_rules WHERE role = $1 ORDER BY sort', [u.role]) : [];
   const orders = await ordersWhere(u.role === 'importer' ? 'o.importer_id = $1' : 'o.client_id = $1', [u.id], 50);

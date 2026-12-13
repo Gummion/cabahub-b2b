@@ -43,7 +43,7 @@ export class PdfDoc {
     d.title = title;
     d.number = number;
     try {
-      d.logo = fs.readFileSync(path.join(process.cwd(), 'public', 'mascotte.png'));
+      d.logo = fs.readFileSync(path.join(process.cwd(), 'public', 'pdf-logo.png'));
     } catch {
       /* no logo */
     }

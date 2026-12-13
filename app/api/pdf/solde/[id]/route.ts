@@ -9,7 +9,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const { id } = await params;
   const u = await getUser();
   if (!u) return new NextResponse('Non autorisé', { status: 401 });
-  const importerId = Number(id);
+  const importerId = (Number(id) || 0);
   if (!(isAdmin(u) || u.id === importerId)) return new NextResponse('Non autorisé', { status: 403 });
   const imp = await one(`SELECT * FROM users WHERE id = $1 AND role = 'importer'`, [importerId]);
   if (!imp) return new NextResponse('Introuvable', { status: 404 });

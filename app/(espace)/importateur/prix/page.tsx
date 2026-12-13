@@ -1,3 +1,4 @@
+import { DecisionButton } from '@/components/DecisionButton';
 import { answerCounter, createPriceRequest } from '@/app/actions/importer';
 import { Flash, PageHeader, Section, StatusBadge } from '@/components/ui';
 import { requireUser } from '@/lib/auth';
@@ -57,8 +58,8 @@ export default async function MyPrices({ searchParams }: { searchParams: Promise
                       <form action={answerCounter} className="mt-3 flex flex-wrap items-center gap-2">
                         <input type="hidden" name="request_id" value={r.id} />
                         <span className="text-sm">CabaHub propose <b>{n(r.counter_value)}</b></span>
-                        <button name="decision" value="accept" className="btn-primary btn-sm">J’accepte</button>
-                        <button name="decision" value="refuse" className="btn-secondary btn-sm">Je refuse</button>
+                        <DecisionButton value="accept" className="btn-primary btn-sm">J’accepte</DecisionButton>
+                        <DecisionButton value="refuse" className="btn-secondary btn-sm">Je refuse</DecisionButton>
                       </form>
                     )}
                   </div>

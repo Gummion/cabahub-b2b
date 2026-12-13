@@ -10,7 +10,7 @@ export function PublicHeader({ loggedIn }: { loggedIn: boolean }) {
     <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-white/85 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
         <Link href="/" className="flex items-center gap-2">
-          <Logo className="h-9" />
+          <Logo className="h-11" />
           <span className="rounded-md bg-ink px-1.5 py-0.5 text-[10px] font-bold tracking-wider text-white">B2B</span>
         </Link>
         <nav className="flex items-center gap-1 sm:gap-2">
