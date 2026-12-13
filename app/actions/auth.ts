@@ -24,7 +24,23 @@ export async function login(fd: FormData) {
   if (u.status !== 'active') back('/connexion', 'Ce compte est suspendu. Contactez CabaHub.');
   await createSession(u.id, u.role as Role);
   await qp('UPDATE users SET last_login = now() WHERE id = $1', [u.id]);
+  if (u.must_change_password) redirect('/premiere-connexion');
   redirect(next && next.startsWith('/') ? next : homeFor(u.role));
+}
+
+export async function firstPasswordChange(fd: FormData) {
+  const u = await getUser();
+  if (!u) redirect('/connexion');
+  const cur = str(fd.get('current_password'));
+  const pw = str(fd.get('new_password'));
+  const pw2 = str(fd.get('confirm_password'));
+  if (!(await bcrypt.compare(cur, u.password_hash))) back('/premiere-connexion', 'Le mot de passe reçu par e-mail est incorrect.');
+  if (pw.length < 8) back('/premiere-connexion', 'Le nouveau mot de passe doit faire au moins 8 caractères.');
+  if (pw !== pw2) back('/premiere-connexion', 'Les deux mots de passe ne sont pas identiques.');
+  if (pw === cur) back('/premiere-connexion', 'Choisissez un mot de passe différent de celui reçu par e-mail.');
+  await qp('UPDATE users SET password_hash = $1, must_change_password = false WHERE id = $2', [await bcrypt.hash(pw, 10), u.id]);
+  await audit(u.id, 'mot_de_passe_initialise', 'user', u.id);
+  redirect(homeFor(u.role) + '?ok=' + encodeURIComponent('Mot de passe enregistré. Bienvenue sur CabaHub !'));
 }
 
 export async function logout() {
@@ -125,7 +141,7 @@ export async function updateProfile(fd: FormData) {
     if (pw.length < 8) back('/profil', 'Le nouveau mot de passe doit faire au moins 8 caractères.');
     const cur = str(fd.get('current_password'));
     if (!(await bcrypt.compare(cur, u.password_hash))) back('/profil', 'Mot de passe actuel incorrect.');
-    await qp('UPDATE users SET password_hash = $1 WHERE id = $2', [await bcrypt.hash(pw, 10), u.id]);
+    await qp('UPDATE users SET password_hash = $1, must_change_password = false WHERE id = $2', [await bcrypt.hash(pw, 10), u.id]);
   }
   await audit(u.id, 'profil_modifie', 'user', u.id);
   if (missing.length) back('/profil', 'Il manque encore : ' + missing.join(', '));

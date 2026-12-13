@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { missingFields } from '@/app/actions/auth';
 import { AppShell } from '@/components/AppShell';
 import { Alert } from '@/components/ui';
@@ -8,6 +9,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function EspaceLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
+  if (user.must_change_password) redirect('/premiere-connexion');
   const missing = await missingFields(user as never);
   return (
     <AppShell user={user}>

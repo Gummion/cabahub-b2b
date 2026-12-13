@@ -270,7 +270,7 @@ export async function updateUser(fd: FormData) {
   } else if (what === 'password') {
     const pw = str(fd.get('password'));
     if (pw.length < 8) fail(path, 'Au moins 8 caractères.');
-    await qp('UPDATE users SET password_hash = $1 WHERE id = $2', [await bcrypt.hash(pw, 10), id]);
+    await qp('UPDATE users SET password_hash = $1, must_change_password = true WHERE id = $2', [await bcrypt.hash(pw, 10), id]);
   } else if (what === 'role') {
     if (u.role !== 'superadmin') fail(path, 'Seul le super admin peut changer les rôles.');
     const role = str(fd.get('role'));
@@ -294,7 +294,7 @@ export async function createUserByAdmin(fd: FormData) {
   if (phone && (await one('SELECT id FROM users WHERE phone = $1', [phone]))) fail('/admin/utilisateurs', 'Ce téléphone existe déjà.');
   if (email && (await one('SELECT id FROM users WHERE lower(email) = $1', [email]))) fail('/admin/utilisateurs', 'Cet e-mail existe déjà.');
   const r = await one(
-    'INSERT INTO users (role, phone, email, password_hash, company, verified) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id',
+    'INSERT INTO users (role, phone, email, password_hash, company, verified, must_change_password) VALUES ($1,$2,$3,$4,$5,$6,true) RETURNING id',
     [role, phone, email, await bcrypt.hash(pw, 10), company, role === 'admin'],
   );
   await audit(u.id, 'utilisateur_cree', 'user', r!.id, { role });
