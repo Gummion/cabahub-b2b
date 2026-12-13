@@ -1,0 +1,53 @@
+import Link from 'next/link';
+import { Row } from '@/lib/db';
+import { d, kg, n } from '@/lib/format';
+import { Badge } from './ui';
+
+export function TripCard({ t, clientRate, href }: { t: Row; clientRate?: number; href?: string }) {
+  const left = Math.max(0, Number(t.capacity_kg) - Number(t.reserved_kg));
+  const pct = Math.min(100, (Number(t.reserved_kg) / Number(t.capacity_kg)) * 100);
+  return (
+    <div className="card flex flex-col p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <div className="text-lg font-semibold">
+            {t.origin_city} <span className="text-ink-soft">→</span> {t.dest_city}
+          </div>
+          <div className="muted">
+            Départ {d(t.depart_date)} · arrivée {d(t.arrive_date)}
+          </div>
+        </div>
+        {clientRate != null && (
+          <div className="text-right">
+            <div className="text-lg font-bold text-brand-600">{n(clientRate)} DA</div>
+            <div className="text-xs text-ink-soft">par kg</div>
+          </div>
+        )}
+      </div>
+      <div className="mt-4">
+        <div className="flex justify-between text-xs text-ink-soft">
+          <span>{kg(left)} disponibles</span>
+          <span>sur {kg(t.capacity_kg)}</span>
+        </div>
+        <div className="mt-1 h-2 rounded-full bg-slate-100">
+          <div className="h-2 rounded-full bg-brand-500" style={{ width: `${pct}%` }} />
+        </div>
+      </div>
+      <div className="mt-4 flex flex-wrap gap-1.5">
+        {t.accepts_transport && <Badge tone="blue">Transport</Badge>}
+        {t.accepts_buy && <Badge tone="violet">Achat pour vous</Badge>}
+        {t.importer_verified && <Badge tone="green">Importateur vérifié</Badge>}
+        {t.importer_rating && <Badge tone="amber">★ {t.importer_rating}</Badge>}
+      </div>
+      <div className="mt-3 text-xs text-ink-soft">
+        Commandes jusqu’au {d(t.order_deadline)} · Importateur CB-{String(t.importer_id).padStart(3, '0')}
+        {Number(t.importer_trips) > 0 && ` · ${t.importer_trips} voyage(s) réalisé(s)`}
+      </div>
+      {href && (
+        <Link href={href} className="btn-primary mt-4">
+          Réserver sur ce voyage
+        </Link>
+      )}
+    </div>
+  );
+}

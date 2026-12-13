@@ -1,0 +1,291 @@
+CREATE TABLE files (
+  id SERIAL PRIMARY KEY,
+  owner_id INT,
+  order_id INT,
+  kind TEXT NOT NULL DEFAULT 'autre',
+  name TEXT NOT NULL,
+  mime TEXT NOT NULL,
+  size INT NOT NULL,
+  sha256 TEXT NOT NULL,
+  data BYTEA NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX files_sha ON files(sha256);
+CREATE INDEX files_order ON files(order_id);
+
+CREATE TABLE users (
+  id SERIAL PRIMARY KEY,
+  role TEXT NOT NULL CHECK (role IN ('superadmin','admin','client','importer')),
+  phone TEXT UNIQUE,
+  email TEXT UNIQUE,
+  password_hash TEXT NOT NULL,
+  company TEXT NOT NULL,
+  full_name TEXT,
+  wilaya TEXT,
+  address TEXT,
+  rc TEXT,
+  nif TEXT,
+  activity TEXT,
+  id_card_number TEXT,
+  id_card_front INT REFERENCES files(id),
+  id_card_back INT REFERENCES files(id),
+  passport_file INT REFERENCES files(id),
+  selfie_file INT REFERENCES files(id),
+  payment_info TEXT,
+  usual_routes TEXT,
+  extra JSONB NOT NULL DEFAULT '{}'::jsonb,
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','suspended','blacklisted')),
+  verified BOOLEAN NOT NULL DEFAULT false,
+  purchase_cap_eur NUMERIC NOT NULL DEFAULT 500,
+  contact_violations INT NOT NULL DEFAULT 0,
+  admin_note TEXT,
+  last_login TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE settings (
+  key TEXT PRIMARY KEY,
+  value NUMERIC NOT NULL,
+  label TEXT NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE field_rules (
+  id SERIAL PRIMARY KEY,
+  role TEXT NOT NULL CHECK (role IN ('client','importer')),
+  field_key TEXT NOT NULL,
+  label TEXT NOT NULL,
+  field_type TEXT NOT NULL DEFAULT 'text' CHECK (field_type IN ('text','file')),
+  builtin BOOLEAN NOT NULL DEFAULT false,
+  enabled BOOLEAN NOT NULL DEFAULT true,
+  required BOOLEAN NOT NULL DEFAULT false,
+  locked BOOLEAN NOT NULL DEFAULT false,
+  sort INT NOT NULL DEFAULT 100,
+  UNIQUE (role, field_key)
+);
+
+CREATE TABLE currencies (
+  code TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  rate_da NUMERIC NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_by INT REFERENCES users(id)
+);
+
+CREATE TABLE rate_history (
+  id SERIAL PRIMARY KEY,
+  code TEXT NOT NULL,
+  rate_da NUMERIC NOT NULL,
+  by_user INT REFERENCES users(id),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE routes (
+  id SERIAL PRIMARY KEY,
+  origin_city TEXT NOT NULL,
+  origin_country TEXT NOT NULL,
+  dest_city TEXT NOT NULL,
+  dest_country TEXT NOT NULL DEFAULT 'Algérie',
+  currency TEXT NOT NULL REFERENCES currencies(code),
+  importer_rate_da NUMERIC NOT NULL,
+  margin_pct NUMERIC,
+  purchase_pct NUMERIC,
+  service_fee_da NUMERIC,
+  active BOOLEAN NOT NULL DEFAULT true,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE price_overrides (
+  id SERIAL PRIMARY KEY,
+  route_id INT REFERENCES routes(id),
+  importer_id INT REFERENCES users(id),
+  client_id INT REFERENCES users(id),
+  field TEXT NOT NULL CHECK (field IN ('importer_rate_da','margin_pct','purchase_pct','service_fee_da')),
+  value NUMERIC NOT NULL,
+  starts_on DATE,
+  ends_on DATE,
+  reason TEXT,
+  active BOOLEAN NOT NULL DEFAULT true,
+  created_by INT REFERENCES users(id),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE trips (
+  id SERIAL PRIMARY KEY,
+  importer_id INT NOT NULL REFERENCES users(id),
+  route_id INT NOT NULL REFERENCES routes(id),
+  depart_date DATE NOT NULL,
+  arrive_date DATE NOT NULL,
+  order_deadline DATE NOT NULL,
+  capacity_kg NUMERIC NOT NULL,
+  accepts_transport BOOLEAN NOT NULL DEFAULT true,
+  accepts_buy BOOLEAN NOT NULL DEFAULT true,
+  buy_budget_eur NUMERIC NOT NULL DEFAULT 0,
+  categories TEXT,
+  handover_place TEXT,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','published','full','in_transit','delivered','cancelled')),
+  flight_number TEXT,
+  created_by INT REFERENCES users(id),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE orders (
+  id SERIAL PRIMARY KEY,
+  number TEXT UNIQUE NOT NULL,
+  public_token TEXT UNIQUE NOT NULL,
+  client_id INT NOT NULL REFERENCES users(id),
+  route_id INT NOT NULL REFERENCES routes(id),
+  trip_id INT REFERENCES trips(id),
+  importer_id INT REFERENCES users(id),
+  type TEXT NOT NULL CHECK (type IN ('transport','buy_paid','buy_advance')),
+  status TEXT NOT NULL DEFAULT 'open',
+  est_weight_kg NUMERIC NOT NULL,
+  final_weight_kg NUMERIC,
+  goods_est_foreign NUMERIC NOT NULL DEFAULT 0,
+  goods_actual_foreign NUMERIC,
+  currency TEXT NOT NULL,
+  rate_da NUMERIC NOT NULL,
+  importer_rate_da NUMERIC NOT NULL,
+  margin_pct NUMERIC NOT NULL,
+  purchase_pct NUMERIC NOT NULL,
+  purchase_min_da NUMERIC NOT NULL,
+  service_fee_da NUMERIC NOT NULL,
+  min_kg NUMERIC NOT NULL,
+  adjustment_da NUMERIC NOT NULL DEFAULT 0,
+  adjustment_reason TEXT,
+  total_client_da NUMERIC NOT NULL,
+  importer_earn_da NUMERIC NOT NULL,
+  cabahub_da NUMERIC NOT NULL,
+  approval_needed TEXT,
+  delivery_code TEXT NOT NULL,
+  contact_shared BOOLEAN NOT NULL DEFAULT false,
+  supplier_info TEXT,
+  notes TEXT,
+  handover_info TEXT,
+  rating INT,
+  rating_comment TEXT,
+  created_by INT REFERENCES users(id),
+  delivered_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX orders_client ON orders(client_id);
+CREATE INDEX orders_importer ON orders(importer_id);
+CREATE INDEX orders_trip ON orders(trip_id);
+
+CREATE TABLE order_items (
+  id SERIAL PRIMARY KEY,
+  order_id INT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  label TEXT NOT NULL,
+  url TEXT,
+  qty NUMERIC NOT NULL DEFAULT 1,
+  unit_price NUMERIC NOT NULL DEFAULT 0,
+  details TEXT,
+  replacement_ok BOOLEAN NOT NULL DEFAULT false,
+  purchased BOOLEAN NOT NULL DEFAULT false
+);
+
+CREATE TABLE order_events (
+  id SERIAL PRIMARY KEY,
+  order_id INT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  status TEXT,
+  note TEXT,
+  file_id INT REFERENCES files(id),
+  actor_id INT REFERENCES users(id),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE payments (
+  id SERIAL PRIMARY KEY,
+  order_id INT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL CHECK (kind IN ('goods','final')),
+  amount_da NUMERIC NOT NULL,
+  method TEXT,
+  status TEXT NOT NULL DEFAULT 'due' CHECK (status IN ('due','proof_sent','confirmed','disputed')),
+  proof_file INT REFERENCES files(id),
+  note TEXT,
+  confirmed_by INT REFERENCES users(id),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE messages (
+  id SERIAL PRIMARY KEY,
+  order_id INT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  sender_id INT NOT NULL REFERENCES users(id),
+  body TEXT NOT NULL,
+  original_body TEXT,
+  masked BOOLEAN NOT NULL DEFAULT false,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE contact_requests (
+  id SERIAL PRIMARY KEY,
+  order_id INT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  requested_by INT NOT NULL REFERENCES users(id),
+  reason TEXT,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')),
+  decided_by INT REFERENCES users(id),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE price_requests (
+  id SERIAL PRIMARY KEY,
+  importer_id INT NOT NULL REFERENCES users(id),
+  route_id INT NOT NULL REFERENCES routes(id),
+  field TEXT NOT NULL CHECK (field IN ('importer_rate_da','purchase_pct')),
+  current_value NUMERIC NOT NULL,
+  requested_value NUMERIC NOT NULL,
+  reason_category TEXT NOT NULL,
+  justification TEXT,
+  file_id INT REFERENCES files(id),
+  scope TEXT NOT NULL DEFAULT 'importer' CHECK (scope IN ('importer','route')),
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','accepted','refused','countered','counter_accepted','counter_refused')),
+  counter_value NUMERIC,
+  admin_note TEXT,
+  decided_by INT REFERENCES users(id),
+  decided_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE settlements (
+  id SERIAL PRIMARY KEY,
+  importer_id INT NOT NULL REFERENCES users(id),
+  amount_da NUMERIC NOT NULL,
+  method TEXT,
+  proof_file INT REFERENCES files(id),
+  status TEXT NOT NULL DEFAULT 'submitted' CHECK (status IN ('submitted','validated','rejected')),
+  note TEXT,
+  validated_by INT REFERENCES users(id),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE notifications (
+  id SERIAL PRIMARY KEY,
+  user_id INT NOT NULL REFERENCES users(id),
+  text TEXT NOT NULL,
+  link TEXT,
+  read BOOLEAN NOT NULL DEFAULT false,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX notif_user ON notifications(user_id, read);
+
+CREATE TABLE blacklist (
+  id SERIAL PRIMARY KEY,
+  phone TEXT,
+  id_card_number TEXT,
+  reason TEXT,
+  created_by INT REFERENCES users(id),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE audit_log (
+  id SERIAL PRIMARY KEY,
+  actor_id INT REFERENCES users(id),
+  action TEXT NOT NULL,
+  entity TEXT,
+  entity_id INT,
+  details JSONB,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX audit_created ON audit_log(created_at DESC);

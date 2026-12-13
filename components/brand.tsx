@@ -1,0 +1,49 @@
+import Link from 'next/link';
+
+export function Logo({ className = 'h-9' }: { className?: string }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src="/logo.svg" alt="CabaHub" className={className + ' w-auto'} />;
+}
+
+export function PublicHeader({ loggedIn }: { loggedIn: boolean }) {
+  return (
+    <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-white/85 backdrop-blur">
+      <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
+        <Link href="/" className="flex items-center gap-2">
+          <Logo className="h-9" />
+          <span className="rounded-md bg-ink px-1.5 py-0.5 text-[10px] font-bold tracking-wider text-white">B2B</span>
+        </Link>
+        <nav className="flex items-center gap-1 sm:gap-2">
+          <Link href="/voyages" className="btn-ghost hidden sm:inline-flex">Voyages</Link>
+          <Link href="/#comment" className="btn-ghost hidden sm:inline-flex">Comment ça marche</Link>
+          {loggedIn ? (
+            <Link href="/espace" className="btn-primary">Mon espace</Link>
+          ) : (
+            <>
+              <Link href="/connexion" className="btn-ghost">Connexion</Link>
+              <Link href="/inscription" className="btn-primary">S’inscrire</Link>
+            </>
+          )}
+        </nav>
+      </div>
+    </header>
+  );
+}
+
+export function PublicFooter() {
+  return (
+    <footer className="mt-20 border-t border-slate-200 bg-white">
+      <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-8 text-sm text-ink-soft sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3">
+          <Logo className="h-7" />
+          <span>Transport au kilo et achats à l’étranger, à prix fixes.</span>
+        </div>
+        <div className="flex gap-4">
+          <Link href="/voyages" className="hover:text-ink">Voyages</Link>
+          <Link href="/inscription?role=importer" className="hover:text-ink">Devenir importateur</Link>
+          <Link href="/connexion" className="hover:text-ink">Connexion</Link>
+        </div>
+      </div>
+    </footer>
+  );
+}

@@ -1,0 +1,449 @@
+import Link from 'next/link';
+import { notFound, redirect } from 'next/navigation';
+import {
+  acceptOrder, adminOrderUpdate, advanceOrder, approveChange, cancelOrder, confirmPayment, rateOrder,
+  refuseOrder, reportProblem, requestContact, sendMessage, sendProof, toggleItem,
+} from '@/app/actions/orders';
+import { Alert, Badge, Flash, Section, StatusBadge } from '@/components/ui';
+import { alias, isAdmin, requireUser } from '@/lib/auth';
+import { qp } from '@/lib/db';
+import { d, da, dt, kg, n, ORDER_STATUS, ORDER_TYPES, PAY_STATUS } from '@/lib/format';
+import { canView, loadOrder, nextStatus, STEP_HELP, steps } from '@/lib/orders';
+import { orderTotals } from '@/lib/pricing';
+
+export const metadata = { title: 'Commande' };
+
+export default async function OrderPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
+  const { id } = await params;
+  const sp = await searchParams;
+  const u = await requireUser();
+  const o = await loadOrder(Number(id));
+  if (!o) notFound();
+  if (!(await canView(u, o))) redirect('/espace');
+  const admin = isAdmin(u);
+  const isClient = u.id === o.client_id;
+  const isImporter = u.id === o.importer_id;
+  const [items, events, payments, messages, files, contactReq, myTrips] = await Promise.all([
+    qp('SELECT * FROM order_items WHERE order_id = $1 ORDER BY id', [o.id]),
+    qp(`SELECT e.*, f.name AS file_name, f.mime AS file_mime, us.role AS actor_role, us.id AS actor_uid FROM order_events e
+        LEFT JOIN files f ON f.id = e.file_id LEFT JOIN users us ON us.id = e.actor_id WHERE order_id = $1 ORDER BY e.created_at`, [o.id]),
+    qp('SELECT p.*, f.name AS file_name FROM payments p LEFT JOIN files f ON f.id = p.proof_file WHERE order_id = $1 ORDER BY kind DESC', [o.id]),
+    qp(`SELECT m.*, us.role AS sender_role FROM messages m JOIN users us ON us.id = m.sender_id WHERE order_id = $1 ORDER BY m.created_at`, [o.id]),
+    qp(`SELECT id, name, mime, kind, created_at FROM files WHERE order_id = $1 AND kind = 'piece_commande' ORDER BY id`, [o.id]),
+    qp(`SELECT * FROM contact_requests WHERE order_id = $1 ORDER BY id DESC LIMIT 1`, [o.id]),
+    u.role === 'importer' || admin
+      ? qp(`SELECT t.*, u.company FROM trips t JOIN users u ON u.id = t.importer_id WHERE t.route_id = $1 AND t.status IN ('published','full') ${admin ? '' : 'AND t.importer_id = $2'} ORDER BY t.depart_date`, admin ? [o.route_id] : [o.route_id, u.id])
+      : Promise.resolve([]),
+  ]);
+  const t = orderTotals(o);
+  const nxt = nextStatus(o);
+  const flow = steps(o.type);
+  const reached = new Set(events.map((e) => e.status).filter(Boolean));
+  const curIdx = flow.indexOf(o.status);
+  const showContacts = admin || o.contact_shared;
+  const canAct = admin || isImporter;
+  const who = (role: string, uid: number) =>
+    role === 'admin' || role === 'superadmin' ? 'CabaHub' : uid === u.id ? 'Vous' : role === 'importer' ? 'Importateur' : 'Client';
+  const fileLink = (fid: number, name: string) => (
+    <a href={`/api/files/${fid}`} target="_blank" className="link text-xs">{name}</a>
+  );
+
+  return (
+    <>
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="h1">{o.number}</h1>
+            <StatusBadge map={ORDER_STATUS} value={o.status} />
+            <Badge tone="gray">{ORDER_TYPES[o.type]}</Badge>
+          </div>
+          <p className="muted mt-1">
+            {o.origin_city} → {o.dest_city}
+            {o.depart_date && <> · départ {d(o.depart_date)}, arrivée {d(o.arrive_date)}</>} · créée le {d(o.created_at)}
+          </p>
+          <p className="muted">
+            {admin ? (
+              <>Client : <Link className="link" href={`/admin/utilisateurs/${o.client_id}`}>{o.client_company}</Link>{o.importer_id && <> · Importateur : <Link className="link" href={`/admin/utilisateurs/${o.importer_id}`}>{o.importer_company}</Link></>}</>
+            ) : isClient ? (
+              o.importer_id ? <>Importateur : {alias({ id: o.importer_id, role: 'importer' })}</> : 'En attente d’un importateur'
+            ) : (
+              <>Client : {alias({ id: o.client_id, role: 'client' })}{o.client_activity ? ` · ${o.client_activity}` : ''}</>
+            )}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <a href={`/api/pdf/commande/${o.id}?doc=devis`} target="_blank" className="btn-secondary btn-sm">Devis PDF</a>
+          {o.importer_id && <a href={`/api/pdf/commande/${o.id}?doc=bon`} target="_blank" className="btn-secondary btn-sm">Bon de commande</a>}
+          {o.importer_id && <a href={`/api/pdf/commande/${o.id}?doc=paiements`} target="_blank" className="btn-secondary btn-sm">Paiements</a>}
+          {(canAct) && o.final_weight_kg && <a href={`/api/pdf/commande/${o.id}?doc=declaration`} target="_blank" className="btn-secondary btn-sm">Déclaration + étiquette</a>}
+          {['delivered', 'completed'].includes(o.status) && <a href={`/api/pdf/commande/${o.id}?doc=remise`} target="_blank" className="btn-secondary btn-sm">Bon de remise</a>}
+          <a href={`/suivi/${o.public_token}`} target="_blank" className="btn-secondary btn-sm">Lien de suivi</a>
+        </div>
+      </div>
+      <Flash sp={sp} />
+
+      {o.approval_needed && (
+        <div className="mb-6">
+          <Alert tone="amber">
+            <div className="font-semibold">Changement de prix à valider</div>
+            <div className="mt-1">{o.approval_needed} Nouveau total : <b>{da(t.total)}</b>.</div>
+            {(isClient || admin) && (
+              <form action={approveChange} className="mt-3 flex gap-2">
+                <input type="hidden" name="order_id" value={o.id} />
+                <button name="decision" value="accept" className="btn-primary btn-sm">J’accepte</button>
+                <button name="decision" value="refuse" className="btn-danger btn-sm">Je refuse (CabaHub tranche)</button>
+              </form>
+            )}
+            {isImporter && <div className="mt-1 text-xs">En attente de l’accord du client. Vous ne pouvez pas passer à l’étape suivante d’ici là.</div>}
+          </Alert>
+        </div>
+      )}
+
+      <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
+        <div className="space-y-6">
+          {u.role === 'importer' && o.status === 'open' && (!o.importer_id || isImporter) && (
+            <Section title={o.importer_id ? 'Cette commande vous est proposée' : 'Prendre cette commande'}>
+              <p className="muted mb-4">
+                Vous toucherez <b>{da(t.importerEarn)}</b> net ({kg(t.billableKg)} × {n(o.importer_rate_da)} DA/kg
+                {o.type === 'buy_advance' ? ` + commission d’achat ${da(t.purchaseImporter)}` : ''}).
+              </p>
+              {myTrips.length === 0 ? (
+                <Alert tone="amber">Publiez d’abord un voyage sur ce trajet. <Link href="/importateur/voyages/nouveau" className="underline">Publier un voyage</Link></Alert>
+              ) : (
+                <div className="flex flex-wrap items-end gap-3">
+                  <form action={acceptOrder} className="flex flex-wrap items-end gap-3">
+                    <input type="hidden" name="order_id" value={o.id} />
+                    <label className="block">
+                      <span className="label">Sur quel voyage ?</span>
+                      <select name="trip_id" defaultValue={o.trip_id ?? ''} className="input">
+                        {myTrips.map((tr) => <option key={tr.id} value={tr.id}>Départ {d(tr.depart_date)} · {kg(tr.capacity_kg)}</option>)}
+                      </select>
+                    </label>
+                    <button className="btn-primary">Accepter</button>
+                  </form>
+                  {o.importer_id && (
+                    <form action={refuseOrder} className="flex items-end gap-2">
+                      <input type="hidden" name="order_id" value={o.id} />
+                      <input name="reason" placeholder="Motif du refus" className="input" />
+                      <button className="btn-secondary">Refuser</button>
+                    </form>
+                  )}
+                </div>
+              )}
+            </Section>
+          )}
+
+          <Section title="Suivi">
+            <ol className="relative space-y-4 border-l-2 border-slate-200 pl-6">
+              {flow.map((s, i) => {
+                const done = reached.has(s) || (curIdx >= 0 && i <= curIdx);
+                const evs = events.filter((e) => e.status === s);
+                return (
+                  <li key={s} className="relative">
+                    <span className={`absolute -left-[33px] top-0.5 flex h-4 w-4 items-center justify-center rounded-full ring-4 ring-white ${done ? 'bg-brand-600' : 'bg-slate-300'}`} />
+                    <div className={`text-sm font-semibold ${done ? '' : 'text-ink-soft'}`}>{ORDER_STATUS[s]?.label}</div>
+                    {evs.map((e) => (
+                      <div key={e.id} className="mt-0.5 text-xs text-ink-soft">
+                        {dt(e.created_at)} · {who(e.actor_role, e.actor_uid)}{e.note ? ` · ${e.note}` : ''} {e.file_id && fileLink(e.file_id, 'preuve')}
+                      </div>
+                    ))}
+                  </li>
+                );
+              })}
+            </ol>
+            {canAct && nxt && !o.approval_needed && (
+              <form action={advanceOrder} className="mt-6 rounded-xl bg-brand-50 p-4 ring-1 ring-brand-200">
+                <input type="hidden" name="order_id" value={o.id} />
+                <input type="hidden" name="to" value={nxt} />
+                <div className="font-semibold">Étape suivante : {ORDER_STATUS[nxt]?.label}</div>
+                <p className="muted mt-1">{STEP_HELP[nxt]}</p>
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  {nxt === 'purchased' && o.type === 'buy_advance' && (
+                    <label className="block"><span className="label">Montant réellement payé ({o.currency})</span><input name="goods_actual" inputMode="decimal" required className="input" defaultValue={o.goods_est_foreign} /></label>
+                  )}
+                  {nxt === 'weighed' && (
+                    <label className="block"><span className="label">Poids pesé (kg)</span><input name="final_weight" inputMode="decimal" required className="input" defaultValue={o.est_weight_kg} /></label>
+                  )}
+                  {nxt === 'in_transit' && (
+                    <label className="block"><span className="label">Numéro de vol</span><input name="flight" required className="input" defaultValue={o.trip_flight ?? ''} placeholder="AH1023" /></label>
+                  )}
+                  {nxt === 'ready' && (
+                    <label className="block sm:col-span-2"><span className="label">Lieu et créneau de remise</span><input name="handover" required className="input" defaultValue={o.handover_place ?? ''} placeholder="Alger centre, samedi 10 h - 12 h" /></label>
+                  )}
+                  {nxt === 'delivered' && (
+                    <label className="block"><span className="label">Code du client (4 chiffres)</span><input name="code" required inputMode="numeric" maxLength={4} className="input text-lg tracking-[0.5em]" /></label>
+                  )}
+                  {['purchased', 'weighed', 'arrived', 'in_transit'].includes(nxt) && (
+                    <label className="block"><span className="label">Photo / preuve {['purchased', 'weighed'].includes(nxt) && <span className="text-red-600">*</span>}</span><input type="file" name="proof" accept="image/*,application/pdf" capture="environment" className="input" /></label>
+                  )}
+                  <label className="block sm:col-span-2"><span className="label">Note (facultatif)</span><input name="note" className="input" /></label>
+                </div>
+                <button className="btn-primary mt-3">Valider l’étape</button>
+              </form>
+            )}
+            {canAct && o.status === 'accepted' && o.type === 'buy_advance' && (
+              <p className="mt-4 muted">L’achat sera possible dès que vous aurez confirmé la réception du paiement de la marchandise.</p>
+            )}
+          </Section>
+
+          <Section title={o.type === 'transport' ? 'Contenu' : 'Articles'}>
+            {o.supplier_info && <p className="mb-3 text-sm"><b>Fournisseur :</b> {o.supplier_info}</p>}
+            {items.length === 0 ? <p className="muted">Aucun article détaillé.</p> : (
+              <div className="overflow-x-auto">
+                <table className="table">
+                  <thead><tr><th></th><th>Article</th><th>Qté</th>{o.type === 'buy_advance' && <th>Prix unit.</th>}<th>Détails</th></tr></thead>
+                  <tbody>
+                    {items.map((it) => (
+                      <tr key={it.id}>
+                        <td>
+                          {canAct && o.type !== 'transport' ? (
+                            <form action={toggleItem}>
+                              <input type="hidden" name="order_id" value={o.id} />
+                              <input type="hidden" name="item_id" value={it.id} />
+                              <button title="Cocher comme acheté" className={`h-5 w-5 rounded border ${it.purchased ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-300'}`}>{it.purchased ? '✓' : ''}</button>
+                            </form>
+                          ) : it.purchased ? '✓' : ''}
+                        </td>
+                        <td>
+                          <div className="font-medium">{it.label}</div>
+                          {it.url && <a href={it.url} target="_blank" rel="noopener noreferrer" className="link text-xs break-all">{it.url.slice(0, 60)}</a>}
+                        </td>
+                        <td>{n(it.qty)}</td>
+                        {o.type === 'buy_advance' && <td>{n(it.unit_price, 2)} {o.currency}</td>}
+                        <td className="text-xs">{it.details}{it.replacement_ok && <div><Badge tone="green">Remplacement accepté</Badge></div>}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {files.length > 0 && (
+              <div className="mt-4">
+                <div className="mb-2 text-sm font-semibold">Pièces jointes</div>
+                <ul className="flex flex-wrap gap-2">
+                  {files.map((f) => <li key={f.id}><a href={`/api/files/${f.id}`} target="_blank" className="btn-secondary btn-sm">{f.name}</a></li>)}
+                </ul>
+              </div>
+            )}
+            {o.notes && <p className="mt-4 rounded-xl bg-slate-50 p-3 text-sm"><b>Remarques :</b> {o.notes}</p>}
+          </Section>
+
+          {(o.importer_id || admin) && (
+            <Section title="Messages">
+              <div id="messages" className="max-h-[420px] space-y-3 overflow-y-auto">
+                {messages.length === 0 && <p className="muted">Aucun message. Les coordonnées (téléphone, e-mail, réseaux) sont masquées automatiquement.</p>}
+                {messages.map((m) => {
+                  const mine = m.sender_id === u.id;
+                  return (
+                    <div key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
+                      <div className={`max-w-[80%] rounded-2xl px-4 py-2 text-sm ${mine ? 'bg-brand-600 text-white' : m.sender_role === 'admin' || m.sender_role === 'superadmin' ? 'bg-amber-50 ring-1 ring-amber-200' : 'bg-slate-100'}`}>
+                        <div className={`text-[11px] ${mine ? 'text-white/70' : 'text-ink-soft'}`}>{who(m.sender_role, m.sender_id)} · {dt(m.created_at)}{m.masked && ' · masqué'}</div>
+                        <div className="whitespace-pre-wrap">{m.body}</div>
+                        {admin && m.original_body && <div className="mt-1 border-t border-amber-300 pt-1 text-xs text-red-700">Original : {m.original_body}</div>}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              {o.status !== 'cancelled' && (
+                <form action={sendMessage} className="mt-4 flex gap-2">
+                  <input type="hidden" name="order_id" value={o.id} />
+                  <input name="body" placeholder="Votre message…" className="input" autoComplete="off" />
+                  <button className="btn-primary">Envoyer</button>
+                </form>
+              )}
+            </Section>
+          )}
+        </div>
+
+        <div className="space-y-6">
+          <Section title="Prix">
+            <dl className="space-y-2 text-sm">
+              {(isClient || admin) && (
+                <>
+                  <div className="flex justify-between"><dt className="text-ink-soft">Transport ({kg(t.billableKg)})</dt><dd>{da(t.transportClient)}</dd></div>
+                  {o.type === 'buy_advance' && <div className="flex justify-between"><dt className="text-ink-soft">Achats ({n(o.goods_actual_foreign ?? o.goods_est_foreign, 2)} {o.currency})</dt><dd>{da(t.goodsDa)}</dd></div>}
+                  {o.type === 'buy_advance' && <div className="flex justify-between"><dt className="text-ink-soft">Commission d’achat</dt><dd>{da(t.purchaseClient)}</dd></div>}
+                  <div className="flex justify-between"><dt className="text-ink-soft">Frais de service</dt><dd>{da(t.serviceFee)}</dd></div>
+                  {t.adjustment !== 0 && <div className="flex justify-between"><dt className="text-ink-soft">Ajustement ({o.adjustment_reason})</dt><dd>{da(t.adjustment)}</dd></div>}
+                  <div className="flex justify-between border-t border-slate-200 pt-2 text-base font-bold"><dt>Total client</dt><dd className="text-brand-600">{da(t.total)}</dd></div>
+                </>
+              )}
+              {(isImporter || admin || u.role === 'importer') && (
+                <div className={`${isClient || admin ? 'mt-3 border-t border-dashed border-slate-200 pt-3' : ''} space-y-2`}>
+                  <div className="flex justify-between"><dt className="text-ink-soft">Vos gains nets</dt><dd className="font-semibold text-emerald-700">{da(t.importerEarn)}</dd></div>
+                  <div className="flex justify-between"><dt className="text-ink-soft">À encaisser du client</dt><dd>{da(t.total)}</dd></div>
+                  {o.type === 'buy_advance' && <div className="flex justify-between"><dt className="text-ink-soft">dont marchandise remboursée</dt><dd>{da(t.goodsDa)}</dd></div>}
+                  <div className="flex justify-between"><dt className="text-ink-soft">Part CabaHub à reverser</dt><dd className="font-semibold">{da(t.cabahub)}</dd></div>
+                </div>
+              )}
+              <p className="pt-2 text-xs text-ink-soft">Tarif {n(o.importer_rate_da)} DA/kg + marge {n(o.margin_pct, 1)} % · 1 {o.currency} = {n(o.rate_da, 2)} DA · prix figé le {d(o.created_at)}</p>
+            </dl>
+          </Section>
+
+          {payments.length > 0 && (
+            <Section title="Paiements">
+              <p className="mb-3 text-xs text-ink-soft">L’argent ne passe pas par CabaHub : le client paie l’importateur et chaque paiement est prouvé puis confirmé ici.</p>
+              <div className="space-y-4">
+                {payments.map((p) => (
+                  <div key={p.id} className="rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200">
+                    <div className="flex items-center justify-between">
+                      <div className="font-semibold">{p.kind === 'goods' ? 'Marchandise (avant achat)' : 'Paiement à la remise'}</div>
+                      <StatusBadge map={PAY_STATUS} value={p.status} />
+                    </div>
+                    <div className="mt-1 text-lg font-bold">{da(p.amount_da)}</div>
+                    {p.method && <div className="text-xs text-ink-soft">{p.method}{p.note ? ` · ${p.note}` : ''} {p.proof_file && fileLink(p.proof_file, 'voir la preuve')}</div>}
+                    {(isClient || admin) && p.status !== 'confirmed' && o.importer_id && (
+                      <form action={sendProof} className="mt-3 space-y-2">
+                        <input type="hidden" name="order_id" value={o.id} />
+                        <input type="hidden" name="payment_id" value={p.id} />
+                        <select name="method" className="input" required defaultValue="">
+                          <option value="" disabled>Moyen de paiement…</option>
+                          <option>Espèces</option><option>CCP</option><option>BaridiMob</option><option>Virement bancaire</option><option>Autre</option>
+                        </select>
+                        <input type="file" name="proof" accept="image/*,application/pdf" className="input" />
+                        <input name="note" placeholder="Référence, date (facultatif)" className="input" />
+                        <button className="btn-secondary btn-sm w-full">{p.status === 'proof_sent' ? 'Renvoyer la preuve' : 'J’ai payé, envoyer la preuve'}</button>
+                      </form>
+                    )}
+                    {canAct && p.status !== 'confirmed' && (
+                      <form action={confirmPayment} className="mt-3 flex flex-wrap gap-2">
+                        <input type="hidden" name="order_id" value={o.id} />
+                        <input type="hidden" name="payment_id" value={p.id} />
+                        <button name="decision" value="confirm" className="btn-primary btn-sm">J’ai reçu l’argent</button>
+                        {p.status === 'proof_sent' && <button name="decision" value="dispute" className="btn-ghost btn-sm">Pas reçu</button>}
+                      </form>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </Section>
+          )}
+
+          {isClient && o.importer_id && !['completed', 'cancelled'].includes(o.status) && (
+            <Section title="Votre code de remise">
+              <div className="text-center text-4xl font-extrabold tracking-[0.4em] text-brand-600">{o.delivery_code}</div>
+              <p className="mt-2 text-center text-xs text-ink-soft">Donnez-le à l’importateur uniquement quand vous avez reçu votre marchandise.</p>
+              {o.handover_info && <p className="mt-3 rounded-lg bg-brand-50 p-3 text-sm"><b>Remise :</b> {o.handover_info}</p>}
+            </Section>
+          )}
+
+          {(o.importer_id || admin) && (
+            <Section title="Coordonnées">
+              {showContacts ? (
+                <div className="space-y-2 text-sm">
+                  {(admin || isImporter) && <div><b>Client :</b> {o.client_company} · {o.client_phone ?? '—'} {o.client_email ? `· ${o.client_email}` : ''}</div>}
+                  {(admin || isClient) && o.importer_id && <div><b>Importateur :</b> {o.importer_company} · {o.importer_phone ?? '—'}{o.importer_payment_info ? ` · Paiement : ${o.importer_payment_info}` : ''}</div>}
+                  {!o.contact_shared && <p className="text-xs text-ink-soft">Visible par l’admin seulement.</p>}
+                </div>
+              ) : (
+                <>
+                  <p className="text-sm text-ink-soft">Les coordonnées restent masquées. Si vous en avez besoin (paiement par CCP, remise), demandez l’autorisation à CabaHub.</p>
+                  {contactReq[0]?.status === 'pending' ? (
+                    <p className="mt-3"><Badge tone="amber">Demande en cours</Badge></p>
+                  ) : (
+                    <form action={requestContact} className="mt-3 space-y-2">
+                      <input type="hidden" name="order_id" value={o.id} />
+                      <input name="reason" placeholder="Pourquoi ? (ex. paiement CCP)" className="input" />
+                      <button className="btn-secondary btn-sm w-full">Demander le partage</button>
+                    </form>
+                  )}
+                  {contactReq[0]?.status === 'rejected' && <p className="mt-2 text-xs text-red-700">La dernière demande a été refusée.</p>}
+                </>
+              )}
+            </Section>
+          )}
+
+          {isClient && ['delivered', 'completed'].includes(o.status) && (
+            <Section title="Noter l’importateur">
+              {o.rating ? <p className="text-sm">Votre note : {'★'.repeat(o.rating)}{'☆'.repeat(5 - o.rating)} {o.rating_comment}</p> : (
+                <form action={rateOrder} className="space-y-2">
+                  <input type="hidden" name="order_id" value={o.id} />
+                  <select name="rating" className="input" defaultValue="5">{[5, 4, 3, 2, 1].map((r) => <option key={r} value={r}>{'★'.repeat(r)} ({r}/5)</option>)}</select>
+                  <input name="comment" placeholder="Commentaire (facultatif)" className="input" />
+                  <button className="btn-primary btn-sm w-full">Envoyer la note</button>
+                </form>
+              )}
+            </Section>
+          )}
+
+          {(isClient || isImporter) && !['cancelled', 'disputed', 'open'].includes(o.status) && (
+            <Section title="Un problème ?">
+              <form action={reportProblem} className="space-y-2">
+                <input type="hidden" name="order_id" value={o.id} />
+                <textarea name="reason" rows={2} placeholder="Colis manquant, article non conforme, retard…" className="input" />
+                <input type="file" name="proof" accept="image/*,application/pdf" className="input" />
+                <button className="btn-secondary btn-sm w-full">Signaler à CabaHub</button>
+              </form>
+            </Section>
+          )}
+
+          {isClient && o.status === 'open' && (
+            <form action={cancelOrder}>
+              <input type="hidden" name="order_id" value={o.id} />
+              <button className="btn-ghost btn-sm w-full text-red-700">Annuler la commande</button>
+            </form>
+          )}
+
+          {admin && (
+            <Section title="Actions admin">
+              <div className="space-y-5 text-sm">
+                {o.status === 'open' && myTrips.length > 0 && (
+                  <form action={acceptOrder} className="space-y-2">
+                    <input type="hidden" name="order_id" value={o.id} />
+                    <div className="font-semibold">Attribuer à un voyage</div>
+                    <select name="trip_id" className="input">
+                      {myTrips.map((tr) => <option key={tr.id} value={tr.id}>{tr.company} · départ {d(tr.depart_date)}</option>)}
+                    </select>
+                    <button className="btn-primary btn-sm w-full">Attribuer</button>
+                  </form>
+                )}
+                <form action={adminOrderUpdate} className="space-y-2">
+                  <input type="hidden" name="order_id" value={o.id} />
+                  <input type="hidden" name="what" value="status" />
+                  <div className="font-semibold">Forcer le statut</div>
+                  <select name="status" defaultValue={o.status} className="input">
+                    {Object.entries(ORDER_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+                  </select>
+                  <input name="reason" placeholder="Motif (litige tranché, etc.)" className="input" />
+                  <button className="btn-secondary btn-sm w-full">Appliquer</button>
+                </form>
+                <form action={adminOrderUpdate} className="space-y-2">
+                  <input type="hidden" name="order_id" value={o.id} />
+                  <input type="hidden" name="what" value="adjust" />
+                  <div className="font-semibold">Ajuster le prix (DA, négatif = remise)</div>
+                  <input name="adjustment" defaultValue={o.adjustment_da} inputMode="decimal" className="input" />
+                  <input name="reason" required defaultValue={o.adjustment_reason ?? ''} placeholder="Motif obligatoire" className="input" />
+                  <button className="btn-secondary btn-sm w-full">Enregistrer</button>
+                </form>
+                <form action={adminOrderUpdate} className="space-y-2">
+                  <input type="hidden" name="order_id" value={o.id} />
+                  <input type="hidden" name="what" value="contact" />
+                  <input type="hidden" name="share" value={o.contact_shared ? '0' : '1'} />
+                  <div className="font-semibold">Coordonnées</div>
+                  <button className="btn-secondary btn-sm w-full">{o.contact_shared ? 'Retirer le partage' : 'Autoriser le partage'}</button>
+                </form>
+                {payments.map((p) => (
+                  <form key={p.id} action={adminOrderUpdate} className="flex gap-2">
+                    <input type="hidden" name="order_id" value={o.id} />
+                    <input type="hidden" name="what" value="payment" />
+                    <input type="hidden" name="payment_id" value={p.id} />
+                    <select name="pay_status" defaultValue={p.status} className="input">
+                      {Object.entries(PAY_STATUS).map(([k, v]) => <option key={k} value={k}>{p.kind === 'goods' ? 'Marchandise' : 'Final'} : {v.label}</option>)}
+                    </select>
+                    <button className="btn-secondary btn-sm">OK</button>
+                  </form>
+                ))}
+                <div className="rounded-lg bg-slate-50 p-3 text-xs">Code de remise : <b>{o.delivery_code}</b></div>
+                <form action={cancelOrder}>
+                  <input type="hidden" name="order_id" value={o.id} />
+                  <button className="btn-ghost btn-sm w-full text-red-700">Annuler la commande</button>
+                </form>
+              </div>
+            </Section>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}
