@@ -36,3 +36,17 @@ body { @apply bg-slate-50 text-ink antialiased; }
 .table td { @apply border-b border-slate-100 px-3 py-3 align-top; }
 .link { @apply font-medium text-brand-600 hover:underline; }
 }
+
+/* Bandeau défilant des tarifs */
+@keyframes ticker-scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@keyframes ticker-ping { 75%, 100% { transform: scale(2); opacity: 0; } }
+.ticker-track { animation: ticker-scroll linear infinite; }
+.ticker:hover .ticker-track, .ticker:focus-within .ticker-track { animation-play-state: paused; }
+.ticker-ping { animation: ticker-ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite; }
+.ticker-mask { -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); }
+@media (prefers-reduced-motion: reduce) {
+  .ticker-track { animation: none; }
+  .ticker-track > ul[aria-hidden] { display: none; }
+  .ticker-mask { overflow-x: auto; -webkit-mask-image: none; mask-image: none; }
+  .ticker-ping { animation: none; }
+}

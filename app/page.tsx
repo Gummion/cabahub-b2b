@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { PublicFooter, PublicHeader } from '@/components/brand';
+import { RatesTicker } from '@/components/RatesTicker';
 import { TripCard } from '@/components/TripCard';
 import { getUser } from '@/lib/auth';
 import { activeRoutes, publicTrips } from '@/lib/queries';
@@ -49,6 +50,8 @@ export default async function Home() {
           </div>
         </section>
 
+        <RatesTicker rates={routes.map((r) => ({ id: r.id, from: r.origin_city, to: r.dest_city, price: n(r.client_rate_da) }))} />
+
         <section id="voyages" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-12">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
@@ -58,16 +61,6 @@ export default async function Home() {
             </div>
             <Link href="/voyages" className="btn-secondary">Voir tous les voyages</Link>
           </div>
-          {routes.length > 0 && (
-            <div className="mt-5 flex flex-wrap items-center gap-2 text-sm">
-              <span className="text-ink-soft">Tarifs fixes :</span>
-              {routes.map((r) => (
-                <Link key={r.id} href={`/voyages?trajet=${r.id}`} className="rounded-full bg-white px-3 py-1 ring-1 ring-slate-200 hover:ring-brand-300">
-                  {r.origin_city} → {r.dest_city} <b className="text-brand-600">{n(r.client_rate_da)} DA/kg</b>
-                </Link>
-              ))}
-            </div>
-          )}
           {trips.length === 0 ? (
             <div className="card mt-6 p-8 text-center muted">
               Les premiers voyages arrivent bientôt. Vous pouvez déjà publier une commande ouverte : les importateurs du trajet la verront.
