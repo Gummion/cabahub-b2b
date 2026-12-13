@@ -36,6 +36,7 @@ export async function AppShell({ user, children }: { user: Row; children: React.
       { href: '/admin/contacts', label: 'Partage de contacts', badge: b.contacts },
       { href: '/admin/messages', label: 'Messages surveillés', badge: b.messages },
       { href: '/admin/soldes', label: 'Soldes importateurs', badge: b.soldes },
+      { href: '/admin/documents', label: 'Documents' },
       { href: '/admin/parametres', label: 'Paramètres et champs' },
       { href: '/admin/journal', label: 'Journal' },
     ];
@@ -47,6 +48,7 @@ export async function AppShell({ user, children }: { user: Row; children: React.
       { href: '/importateur/commandes-ouvertes', label: 'Commandes ouvertes' },
       { href: '/importateur/prix', label: 'Mes tarifs' },
       { href: '/importateur/solde', label: 'Mon solde CabaHub' },
+      { href: '/importateur/documents', label: 'Mes documents' },
     ];
   } else {
     items = [

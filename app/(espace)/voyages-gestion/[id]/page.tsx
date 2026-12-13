@@ -37,6 +37,9 @@ export default async function ManageTrip({ params, searchParams }: { params: Pro
             <a href={`/api/pdf/voyage/${t.id}?doc=liste`} target="_blank" className="btn-secondary btn-sm">Liste de courses PDF</a>
             <a href={`/api/pdf/voyage/${t.id}?doc=manifeste`} target="_blank" className="btn-secondary btn-sm">Manifeste PDF</a>
             <a href={`/api/pdf/voyage/${t.id}?doc=gains`} target="_blank" className="btn-secondary btn-sm">Relevé de gains</a>
+            <a href={`/api/pdf/voyage/${t.id}?doc=declaration`} target="_blank" className="btn-secondary btn-sm">Marchandises à déclarer</a>
+            <a href={`/api/pdf/voyage/${t.id}?doc=etiquettes`} target="_blank" className="btn-secondary btn-sm">Étiquettes des colis</a>
+            <a href={`/api/pdf/voyage/${t.id}?doc=remises`} target="_blank" className="btn-secondary btn-sm">Feuille de remise</a>
           </>
         }
       />
