@@ -151,6 +151,8 @@ export async function updateProfile(fd: FormData) {
 /** Labels of required fields a user still has to fill. */
 export async function missingFields(u: Record<string, unknown> & { role: string; extra: Record<string, unknown> }) {
   if (u.role !== 'client' && u.role !== 'importer') return [];
+  // Un compte vérifié par l'admin peut publier et commander sans compléter son profil.
+  if (u.verified) return [];
   const rules = await qp('SELECT * FROM field_rules WHERE role = $1 AND enabled AND required', [u.role]);
   return rules
     .filter((r) => {
