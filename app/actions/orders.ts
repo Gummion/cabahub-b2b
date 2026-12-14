@@ -120,6 +120,7 @@ async function insertOrder(fd: FormData, ctx: OrderCtx) {
   );
   const id = o!.id as number;
   const number = 'CB-' + String(id).padStart(5, '0');
+  if (type === 'buy_advance') await qp('UPDATE orders SET advance_pct = $1 WHERE id = $2', [pricing.advancePct ?? 70, id]);
   await qp(
     `UPDATE orders SET number = $1, source = $3, guest_name = $4, guest_wilaya = $5, local_fees_foreign = $6,
        supplier_contact = $7, supplier_address = $8, product_id = $9, supplier_id = $10 WHERE id = $2`,
@@ -345,7 +346,7 @@ export async function advanceOrder(fd: FormData) {
   const vals: unknown[] = [];
 
   if (target === 'purchased') {
-    if (!o.mandate_file) fail(path, 'Ajoutez d’abord le bon de commande signé et cacheté (section « Document d’achat »).');
+    if (o.type === 'buy_advance' && !o.mandate_file) fail(path, 'Ajoutez d’abord le bon de commande signé et cacheté (section « Document d’achat »).');
     if (o.type === 'buy_advance') {
       const goods = await one(`SELECT status FROM payments WHERE order_id = $1 AND kind = 'goods'`, [o.id]);
       if (goods?.status !== 'confirmed') fail(path, 'Confirmez d’abord le paiement de la marchandise.');
@@ -491,7 +492,7 @@ export async function confirmPayment(fd: FormData) {
     str(fd.get('method')) || 'Espèces',
     pay.id,
   ]);
-  await addEvent(o.id, null, `Paiement ${pay.kind === 'goods' ? 'de la marchandise' : 'final'} confirmé : ${pay.amount_da} DA`, u.id);
+  await addEvent(o.id, null, `Paiement ${pay.kind === 'goods' ? 'de l’acompte (avant achat)' : 'du solde (à la remise)'} confirmé : ${pay.amount_da} DA`, u.id);
   if (pay.kind === 'goods' && o.status === 'accepted') {
     await qp(`UPDATE orders SET status = 'goods_paid', updated_at = now() WHERE id = $1`, [o.id]);
     await addEvent(o.id, 'goods_paid', 'L’importateur peut acheter', u.id);

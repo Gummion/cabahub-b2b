@@ -6,6 +6,7 @@ export type PriceInput = {
   purchaseMinDa: number;
   serviceFeeDa: number;
   minKg: number;
+  advancePct?: number | null; // acompte avant achat en % du total (null : marchandise + commission, ancien mode)
 };
 
 export type Totals = {
@@ -53,7 +54,7 @@ export function computeTotals(
     total,
     importerEarn,
     cabahub,
-    goodsPayment: goodsDa + purchaseClient,
+    goodsPayment: !advance ? 0 : p.advancePct != null && p.advancePct > 0 ? r((total * Math.min(100, p.advancePct)) / 100) : goodsDa + purchaseClient,
   };
 }
 

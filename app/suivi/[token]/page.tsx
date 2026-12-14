@@ -1,5 +1,7 @@
 import { notFound } from 'next/navigation';
 import { PublicHeader } from '@/components/brand';
+import { HelpBox } from '@/components/HelpBox';
+import { Flash } from '@/components/ui';
 import { Badge, StatusBadge } from '@/components/ui';
 import { getUser } from '@/lib/auth';
 import { one, qp } from '@/lib/db';
@@ -9,10 +11,10 @@ import { steps } from '@/lib/orders';
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Suivi de commande', robots: { index: false } };
 
-export default async function Suivi({ params }: { params: Promise<{ token: string }> }) {
-  const { token } = await params;
+export default async function Suivi({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<Record<string, string>> }) {
+  const [{ token }, sp] = await Promise.all([params, searchParams]);
   const o = await one(
-    `SELECT o.id, o.number, o.status, o.type, o.created_at, r.origin_city, r.dest_city, t.depart_date, t.arrive_date, t.flight_number
+    `SELECT o.id, o.number, o.status, o.type, o.created_at, o.product_id, r.origin_city, r.dest_city, t.depart_date, t.arrive_date, t.flight_number
      FROM orders o JOIN routes r ON r.id = o.route_id LEFT JOIN trips t ON t.id = o.trip_id WHERE o.public_token = $1`,
     [token],
   );
@@ -27,6 +29,7 @@ export default async function Suivi({ params }: { params: Promise<{ token: strin
     <>
       <PublicHeader loggedIn={!!user} />
       <main className="mx-auto max-w-xl px-4 py-10">
+        <Flash sp={sp} />
         <div className="card p-6">
           <div className="flex items-center justify-between">
             <div>
@@ -57,6 +60,12 @@ export default async function Suivi({ params }: { params: Promise<{ token: strin
             <Badge tone="green">Document authentique</Badge> <span className="ml-1">Cette commande existe bien sur CabaHub (créée le {d(o.created_at)}).</span>
           </div>
         </div>
+        {o.product_id && !['completed', 'cancelled'].includes(o.status) && (
+          <div className="mt-6">
+            <HelpBox token={token} back={`/suivi/${token}`} kinds={o.type === 'buy_paid' ? undefined : ['autre', 'traduire']} />
+            <p className="mt-2 text-center text-xs text-ink-soft">Connectez-vous à votre espace pour voir les messages et votre kit d’achat.</p>
+          </div>
+        )}
       </main>
     </>
   );

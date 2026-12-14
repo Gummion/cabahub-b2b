@@ -339,3 +339,8 @@ ALTER TABLE routes ADD COLUMN IF NOT EXISTS admin_note TEXT;
 ALTER TABLE products ADD COLUMN IF NOT EXISTS price_checked_at TIMESTAMPTZ;
 CREATE TABLE IF NOT EXISTS product_price_history (id SERIAL PRIMARY KEY, product_id INT NOT NULL REFERENCES products(id) ON DELETE CASCADE, unit_price NUMERIC, price_max NUMERIC, price_currency TEXT, price_tiers JSONB NOT NULL DEFAULT '[]', moq_units NUMERIC, source TEXT NOT NULL DEFAULT 'import', changed BOOLEAN NOT NULL DEFAULT false, note TEXT, created_by INT REFERENCES users(id), created_at TIMESTAMPTZ NOT NULL DEFAULT now());
 CREATE INDEX IF NOT EXISTS product_price_history_product ON product_price_history(product_id, created_at DESC);
+-- Paiement « CabaHub achète pour moi » : acompte en % du total (figé sur la commande), solde à la remise ; demandes d'aide sur les achats
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS advance_pct NUMERIC;
+INSERT INTO settings (key, value, label) VALUES ('advance_pct', 70, 'Acompte avant achat quand CabaHub achète (% du total, le reste à la remise)') ON CONFLICT (key) DO NOTHING;
+ALTER TABLE trips ADD COLUMN IF NOT EXISTS china_address TEXT;
+CREATE TABLE IF NOT EXISTS help_requests (id SERIAL PRIMARY KEY, order_id INT REFERENCES orders(id) ON DELETE CASCADE, product_id INT REFERENCES products(id), user_id INT REFERENCES users(id), kind TEXT NOT NULL, details TEXT, status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new','in_progress','done')), admin_note TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now());

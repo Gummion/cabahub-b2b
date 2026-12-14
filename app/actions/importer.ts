@@ -48,6 +48,7 @@ export async function createTrip(fd: FormData) {
     [importerId, routeId, dep, arr, deadline, cap, transport, buy, buy ? num(fd.get('buy_budget')) : 0, str(fd.get('categories')) || null,
       str(fd.get('handover_place')) || null, status, u.id],
   );
+  if (str(fd.get('china_address'))) await qp('UPDATE trips SET china_address = $1 WHERE id = $2', [str(fd.get('china_address')).slice(0, 500), t!.id]);
   await audit(u.id, 'voyage_cree', 'trip', t!.id, { importerId, status });
   if (status === 'pending') await notifyAdmins(`Voyage à valider (${imp.company})`, `/admin/voyages`);
   if (admin) await notify(importerId, 'CabaHub a créé un voyage pour vous.', `/voyages-gestion/${t!.id}`);
@@ -64,8 +65,8 @@ export async function updateTrip(fd: FormData) {
   if (what === 'capacity') {
     const cap = num(fd.get('capacity_kg'));
     if (cap <= 0) fail(path, 'Capacité invalide.');
-    await qp('UPDATE trips SET capacity_kg = $1, buy_budget_eur = $2, handover_place = $3, flight_number = $4 WHERE id = $5', [
-      cap, num(fd.get('buy_budget')), str(fd.get('handover_place')) || null, str(fd.get('flight_number')) || null, id,
+    await qp('UPDATE trips SET capacity_kg = $1, buy_budget_eur = $2, handover_place = $3, flight_number = $4, china_address = $6 WHERE id = $5', [
+      cap, num(fd.get('buy_budget')), str(fd.get('handover_place')) || null, str(fd.get('flight_number')) || null, id, str(fd.get('china_address')).slice(0, 500) || null,
     ]);
   } else if (what === 'status') {
     const st = str(fd.get('status'));

@@ -189,7 +189,7 @@ export default async function TripLanding({
                 {[
                   ['Dois-je créer un compte ?', 'Non. Vous commandez avec votre nom, votre téléphone et votre wilaya. Après la commande, vous pouvez choisir un mot de passe pour la suivre.'],
                   ['Et si le poids réel est différent ?', 'L’importateur pèse vos colis et envoie la photo de la balance. Si le poids dépasse votre estimation, vous devez l’accepter avant que le prix change.'],
-                  ['Comment se passe l’achat pour moi ?', `Avant l’achat, vous payez à l’importateur la totalité de la marchandise (articles et frais sur place, au taux CabaHub : 1 ${t.currency} = ${n(pricing.rateDa)} DA) et la commission d’achat. Il imprime et cachète un bon de commande généré par CabaHub, achète, puis envoie le ticket de caisse. Le transport se paie à la remise.`],
+                  ['Comment se passe l’achat pour moi ?', `Avant l’achat, vous versez à l’importateur un acompte de ${pricing.advancePct ?? 70} % du total (articles au taux CabaHub : 1 ${t.currency} = ${n(pricing.rateDa)} DA, frais sur place, commission, transport et service). Il imprime et cachète un bon de commande généré par CabaHub, achète, puis envoie le ticket de caisse. Le solde de ${100 - (pricing.advancePct ?? 70)} % se paie à la remise.`],
                   ['Qui est l’importateur ?', 'Un voyageur dont CabaHub vérifie l’identité. Ses coordonnées restent masquées : CabaHub suit chaque échange.'],
                 ].map(([q, a]) => (
                   <details key={q} className="group py-3">

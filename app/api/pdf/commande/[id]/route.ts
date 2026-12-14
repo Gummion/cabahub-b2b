@@ -165,7 +165,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     await p.table(
       ['Paiement', 'Montant', 'Moyen', 'Statut', 'Mis a jour'],
       [2, 1.4, 1.4, 1.4, 1.6],
-      pays.map((x) => [x.kind === 'goods' ? 'Marchandise (avant achat)' : 'A la remise', da(x.amount_da), x.method ?? '-', PAY_STATUS[x.status]?.label ?? x.status, dt(x.updated_at)]),
+      pays.map((x) => [x.kind === 'goods' ? (o.advance_pct != null ? `Acompte ${Number(o.advance_pct)} % (avant achat)` : 'Marchandise (avant achat)') : 'Solde a la remise', da(x.amount_da), x.method ?? '-', PAY_STATUS[x.status]?.label ?? x.status, dt(x.updated_at)]),
     );
     await p.kv([['Total de la commande', da(t.total)]], true);
   }

@@ -55,10 +55,10 @@ export function ProductOrderForm({
       <input type="hidden" name="qty" value={qty} />
       <input type="hidden" name="mode" value={mode} />
       <div role="radiogroup" aria-label="Mode d’achat" className="grid gap-2">
-        <span className="label">Qui paie le fournisseur ?</span>
+        <span className="flex items-baseline justify-between gap-2"><span className="label m-0">Qui paie le fournisseur ?</span><a href="/comment-acheter" target="_blank" className="text-xs font-semibold text-brand-700 underline">Comparer les deux façons</a></span>
         {[
-          ['cabahub', 'CabaHub achète pour moi', 'Vous payez en dinars à l’importateur. Il paie le fournisseur en Chine, contrôle et ramène. Vous ne vous occupez de rien.'],
-          ['self', 'J’achète moi-même depuis l’Algérie', 'Vous payez directement le fournisseur (carte internationale, virement). CabaHub vous donne ses coordonnées après confirmation, puis ramène la marchandise. Vous ne payez à CabaHub que le transport et le service.'],
+          ['cabahub', 'CabaHub achète pour moi', `Le plus simple. CabaHub vous appelle sur WhatsApp, vous versez ${calc.pricing.advancePct ?? 70} % en dinars à l’importateur, il achète, contrôle et ramène. Vous payez le solde à la livraison.`],
+          ['self', 'J’achète moi-même depuis l’Algérie', 'Vous négociez et payez le fournisseur vous-même (carte internationale, virement). CabaHub vous donne le contact, un message prêt à envoyer et l’adresse de livraison en Chine, et vous aide si besoin. Vous ne payez à CabaHub que le transport et le service.'],
         ].map(([k, t, x]) => (
           <button
             type="button"
@@ -161,8 +161,8 @@ export function ProductOrderForm({
         ) : (
           <div className="mt-3 space-y-2 rounded-lg bg-white p-3 ring-1 ring-slate-200">
             <div className="text-xs font-semibold uppercase tracking-wide text-ink-soft">Vous payez en 2 fois, jamais sur le site</div>
-            <div className="flex justify-between gap-3"><span><b>1.</b> Avant l’achat ({deadline}), à l’importateur : marchandise + frais + commission</span><b className="shrink-0">{fmt(before)}</b></div>
-            <div className="flex justify-between gap-3"><span><b>2.</b> À la remise ({deliveryDate}) : transport + service</span><b className="shrink-0">{fmt(after)}</b></div>
+            <div className="flex justify-between gap-3"><span><b>1.</b> Acompte de {calc.pricing.advancePct ?? 70} % avant l’achat ({deadline}), à l’importateur</span><b className="shrink-0">{fmt(before)}</b></div>
+            <div className="flex justify-between gap-3"><span><b>2.</b> Solde de {100 - (calc.pricing.advancePct ?? 70)} % à la remise ({deliveryDate})</span><b className="shrink-0">{fmt(after)}</b></div>
           </div>
         )}
       </div>

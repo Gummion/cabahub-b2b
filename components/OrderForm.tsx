@@ -224,7 +224,7 @@ export function OrderForm({
               <div className="flex justify-between border-t border-slate-200 pt-3 text-lg font-bold"><dt>Total</dt><dd className="text-brand-600">{fmt(totals.total)}</dd></div>
               {type === 'buy_advance' && (
                 <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">
-                  Avant l’achat, vous payez à l’importateur la <b>totalité de la marchandise</b> et la commission : {fmt(totals.goodsPayment)}. Le reste ({fmt(totals.total - totals.goodsPayment)}) se paie à la remise.
+                  Avant l’achat, vous versez à l’importateur un <b>acompte de {pricing?.advancePct ?? 70} %</b> : {fmt(totals.goodsPayment)}. Le solde ({fmt(totals.total - totals.goodsPayment)}) se paie à la remise de la marchandise.
                 </p>
               )}
               <p className="text-xs text-ink-soft">

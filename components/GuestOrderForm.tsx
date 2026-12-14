@@ -168,8 +168,8 @@ export function GuestOrderForm({
         <div className="mt-2 flex justify-between border-t border-slate-200 pt-2 text-lg font-bold"><span>Total estimé</span><span className="text-brand-600">{fmt(totals.total)}</span></div>
         {type === 'buy_advance' && (
           <div className="mt-2 space-y-1 rounded-lg bg-white p-2 text-xs ring-1 ring-slate-200">
-            <div className="flex justify-between"><span>1. Avant l’achat (marchandise + commission)</span><b>{fmt(totals.goodsPayment)}</b></div>
-            <div className="flex justify-between"><span>2. À la remise (transport + frais)</span><b>{fmt(totals.total - totals.goodsPayment)}</b></div>
+            <div className="flex justify-between"><span>1. Acompte de {pricing.advancePct ?? 70} % avant l’achat</span><b>{fmt(totals.goodsPayment)}</b></div>
+            <div className="flex justify-between"><span>2. Solde de {100 - (pricing.advancePct ?? 70)} % à la remise</span><b>{fmt(totals.total - totals.goodsPayment)}</b></div>
           </div>
         )}
       </div>

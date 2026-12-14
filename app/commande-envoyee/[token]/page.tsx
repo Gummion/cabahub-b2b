@@ -19,7 +19,7 @@ export default async function OrderSent({
 }) {
   const [{ token }, sp] = await Promise.all([params, searchParams]);
   const o = await one(
-    `SELECT o.id, o.number, o.type, o.client_id, o.total_client_da, o.est_weight_kg, o.guest_name, r.origin_city, r.dest_city, t.depart_date
+    `SELECT o.id, o.number, o.type, o.client_id, o.total_client_da, o.est_weight_kg, o.guest_name, o.product_id, o.advance_pct, r.origin_city, r.dest_city, t.depart_date
      FROM orders o JOIN routes r ON r.id = o.route_id LEFT JOIN trips t ON t.id = o.trip_id WHERE o.public_token = $1`,
     [token],
   );
@@ -45,6 +45,31 @@ export default async function OrderSent({
             <div className="flex justify-between"><span className="text-ink-soft">Poids estimé</span><span>{n(o.est_weight_kg)} kg</span></div>
             <div className="mt-2 flex justify-between border-t border-slate-200 pt-2 text-base font-bold"><span>Total estimé</span><span className="text-brand-600">{n(o.total_client_da)} DA</span></div>
           </div>
+          <div className="mt-5 rounded-xl bg-brand-50 p-4 text-left text-sm ring-1 ring-brand-200">
+            <div className="font-semibold">Et maintenant ?</div>
+            <ol className="mt-2 list-decimal space-y-1 pl-5">
+              {o.type === 'buy_paid' ? (
+                <>
+                  <li>CabaHub vous appelle sur WhatsApp pour confirmer.</li>
+                  <li>Votre espace affiche alors votre <b>kit d’achat</b> : contact du fournisseur, lien du produit, message prêt à envoyer (anglais et chinois) et adresse de livraison en Chine.</li>
+                  <li>Vous négociez et payez le fournisseur. Besoin d’aide ? Un bouton vous permet de demander à CabaHub de négocier, vérifier la facture ou reprendre l’achat.</li>
+                  <li>À la livraison en Algérie, vous payez seulement le transport et le service.</li>
+                </>
+              ) : o.type === 'buy_advance' ? (
+                <>
+                  <li>CabaHub vous appelle sur WhatsApp pour confirmer le produit, la quantité et la date.</li>
+                  <li>Vous versez l’acompte de {Number(o.advance_pct ?? 70)} % à l’importateur et déposez le reçu.</li>
+                  <li>L’importateur achète, contrôle et vous envoie les photos.</li>
+                  <li>À la livraison en Algérie, vous payez le solde de {100 - Number(o.advance_pct ?? 70)} %.</li>
+                </>
+              ) : (
+                <>
+                  <li>CabaHub vous appelle sur WhatsApp pour confirmer.</li>
+                  <li>Vous suivez chaque étape avec le lien ci-dessous.</li>
+                </>
+              )}
+            </ol>
+          </div>
           <Link href={`/suivi/${token}`} className="btn-secondary mt-5 w-full">Suivre ma commande</Link>
           <p className="hint mt-2">Gardez ce lien : il permet de suivre la commande sans vous connecter.</p>
         </div>
@@ -52,7 +77,7 @@ export default async function OrderSent({
         {canSetPw ? (
           <div className="card p-6">
             <h2 className="h2">Choisissez un mot de passe</h2>
-            <p className="muted mt-1">Pour envoyer vos preuves de paiement, discuter avec CabaHub et retrouver vos commandes. Votre identifiant est votre numéro de téléphone.</p>
+            <p className="muted mt-1">Pour envoyer vos preuves de paiement, discuter avec CabaHub, {o.type === 'buy_paid' ? 'voir votre kit d’achat, ' : ''}demander de l’aide et retrouver vos commandes. Votre identifiant est votre numéro de téléphone.</p>
             <div className="mt-4">
               <Flash sp={sp} />
               <form action={setGuestPassword} className="space-y-3">

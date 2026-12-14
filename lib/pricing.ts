@@ -13,6 +13,7 @@ export type Pricing = {
   purchaseMinDa: number;
   serviceFeeDa: number;
   minKg: number;
+  advancePct?: number | null;
 };
 
 export async function getSettings(): Promise<Record<string, number>> {
@@ -55,6 +56,7 @@ export async function resolvePricing(opts: {
     purchaseMinDa: s.purchase_min_da,
     serviceFeeDa: route.service_fee_da != null ? Number(route.service_fee_da) : s.service_fee_da,
     minKg: s.min_kg,
+    advancePct: s.advance_pct ?? 70,
   };
   const overrides = await qp(
     `SELECT * FROM price_overrides
@@ -87,6 +89,7 @@ export function orderTotals(o: Row): Totals {
       purchaseMinDa: Number(o.purchase_min_da),
       serviceFeeDa: Number(o.service_fee_da),
       minKg: Number(o.min_kg),
+      advancePct: o.advance_pct != null ? Number(o.advance_pct) : null,
     },
     {
       type: o.type,

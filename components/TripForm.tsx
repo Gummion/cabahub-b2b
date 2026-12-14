@@ -42,6 +42,7 @@ export function TripForm({ action, routes, importers, formPath }: { action: (fd:
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block"><span className="label">Catégories acceptées</span><input name="categories" className="input" placeholder="Vêtements, cosmétiques, pièces auto…" /></label>
         <label className="block"><span className="label">Point de remise</span><input name="handover_place" className="input" placeholder="Alger centre, ou livraison" /></label>
+        <label className="block sm:col-span-2"><span className="label">Adresse de réception sur place (hôtel, entrepôt)</span><textarea name="china_address" rows={2} className="input" placeholder="Nom de l’hôtel ou de l’entrepôt, adresse complète, téléphone de réception" /><span className="hint">Donnée aux fournisseurs des clients qui achètent eux-mêmes, après confirmation par CabaHub.</span></label>
       </div>
       <button className="btn-primary">Publier le voyage</button>
     </form>

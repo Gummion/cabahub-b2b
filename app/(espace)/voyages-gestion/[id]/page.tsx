@@ -117,6 +117,7 @@ export default async function ManageTrip({ params, searchParams }: { params: Pro
               <label className="block"><span className="label">Capacité (kg)</span><input name="capacity_kg" defaultValue={t.capacity_kg} className="input" /></label>
               <label className="block"><span className="label">Budget d’achat max</span><input name="buy_budget" defaultValue={t.buy_budget_eur} className="input" /></label>
               <label className="block"><span className="label">Point de remise</span><input name="handover_place" defaultValue={t.handover_place ?? ''} className="input" /></label>
+              <label className="block sm:col-span-2"><span className="label">Adresse de réception sur place (hôtel, entrepôt)</span><textarea name="china_address" rows={2} defaultValue={t.china_address ?? ''} className="input" /><span className="hint">Les fournisseurs des clients qui achètent eux-mêmes livrent ici.</span></label>
               <label className="block"><span className="label">Numéro de vol</span><input name="flight_number" defaultValue={t.flight_number ?? ''} className="input" /></label>
               <button className="btn-secondary btn-sm w-full">Enregistrer</button>
             </form>

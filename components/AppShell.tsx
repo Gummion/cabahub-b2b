@@ -12,6 +12,7 @@ async function adminBadges() {
   const r = await qp(`SELECT
     (SELECT COUNT(*) FROM price_requests WHERE status = 'pending')::int AS prix,
     (SELECT COUNT(*) FROM routes WHERE approval = 'pending')::int AS destinations,
+    (SELECT COUNT(*) FROM help_requests WHERE status = 'new')::int AS aide,
     (SELECT COUNT(*) FROM products WHERE status = 'published' AND source_url IS NOT NULL AND (price_checked_at IS NULL OR price_checked_at < now() - interval '14 days'))::int AS suiviprix,
     (SELECT COUNT(*) FROM contact_requests WHERE status = 'pending')::int AS contacts,
     (SELECT COUNT(*) FROM settlements WHERE status = 'submitted')::int AS soldes,
@@ -42,6 +43,7 @@ export async function AppShell({ user, children }: { user: Row; children: React.
       { href: '/admin/soldes', label: 'Soldes importateurs', badge: b.soldes },
       { href: '/admin/produits', label: 'Produits' },
       { href: '/admin/produits/suivi', label: 'Suivi des prix', badge: b.suiviprix },
+      { href: '/admin/aide', label: 'Demandes d’aide', badge: b.aide },
       { href: '/admin/fournisseurs', label: 'Fournisseurs', badge: b.fournisseurs },
       { href: '/admin/demandes-produits', label: 'Demandes par lien', badge: b.demandesProduits },
       { href: '/admin/documents', label: 'Documents' },

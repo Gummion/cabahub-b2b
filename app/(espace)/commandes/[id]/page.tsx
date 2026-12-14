@@ -1,5 +1,8 @@
 import { DecisionButton } from '@/components/DecisionButton';
 import Link from 'next/link';
+import { convertToCabahubBuy } from '@/app/actions/help';
+import { HelpBox } from '@/components/HelpBox';
+import { SelfBuyKit } from '@/components/SelfBuyKit';
 import { notFound, redirect } from 'next/navigation';
 import {
   acceptOrder, adminOrderUpdate, advanceOrder, approveChange, cancelOrder, confirmPayment, rateOrder,
@@ -51,7 +54,14 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const selfBuyOpen = o.type === 'buy_paid' && !!o.product_id && !['open', 'cancelled'].includes(o.status);
   const supplierVisible = admin || (isClient && (!o.product_id || selfBuyOpen)) || (isImporter && o.status !== 'open');
   const supplier = o.supplier_id ? await one('SELECT * FROM suppliers WHERE id = $1', [o.supplier_id]) : null;
-  const product = o.product_id ? await one('SELECT slug, title FROM products WHERE id = $1', [o.product_id]) : null;
+  const product = o.product_id ? await one('SELECT slug, title, source_url FROM products WHERE id = $1', [o.product_id]) : null;
+  const selfBuy = o.type === 'buy_paid' && !!o.product_id;
+  const [helpReqs, tripRow] = await Promise.all([
+    o.product_id || o.type !== 'transport' ? qp('SELECT id, kind, status, admin_note, created_at FROM help_requests WHERE order_id = $1 ORDER BY created_at DESC', [o.id]) : Promise.resolve([]),
+    o.trip_id ? one('SELECT china_address FROM trips WHERE id = $1', [o.trip_id]) : Promise.resolve(null),
+  ]);
+  const optionText = ((items[0]?.details as string | undefined) ?? '').split(' · ').filter((x) => x && !/^Unité|produit catalogue/.test(x)).join(', ');
+  const fileNames = files.map((f) => String(f.name).toLowerCase()).join(' ');
   const myRating = supplier ? await one('SELECT id FROM supplier_ratings WHERE order_id = $1 AND user_id = $2', [o.id, u.id]) : null;
   const canRate = !!supplier && !myRating && (admin || o.importer_id === u.id) && ['purchased', 'in_transit', 'arrived', 'delivered', 'completed'].includes(o.status);
   const mandate = isBuy && o.mandate_file ? await one('SELECT id, name FROM files WHERE id = $1', [o.mandate_file]) : null;
@@ -227,7 +237,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
             )}
           </Section>
 
-          {isBuy && o.importer_id && (canAct || isClient) && (
+          {o.type === 'buy_advance' && o.importer_id && (canAct || isClient) && (
             <Section title="Document d’achat (micro-importation)">
               <p className="muted">
                 Avant d’acheter, l’importateur imprime le <b>bon de commande et mandat d’achat</b> généré par CabaHub, le signe, y appose son cachet
@@ -258,7 +268,42 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
             </Section>
           )}
 
-          {isBuy && supplierVisible && (o.supplier_info || o.supplier_contact || o.supplier_address) && (
+          {o.type === 'buy_advance' && (isImporter || admin) && t.goodsPayment < t.goodsDa && (
+            <div className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200">
+              <b>Attention avance :</b> l’acompte du client ({n(t.goodsPayment)} DA) ne couvre pas toute la marchandise ({n(t.goodsDa)} DA).
+              L’importateur avance {n(t.goodsDa - t.goodsPayment)} DA, récupérés avec le solde à la remise.
+            </div>
+          )}
+          {selfBuy && (isClient || admin) && (
+            <SelfBuyKit
+              orderNumber={o.number}
+              confirmed={selfBuyOpen}
+              supplier={supplier ? { name: supplier.name, contact: o.supplier_contact || supplier.contact, store: supplier.store_url, payment: (supplier.source_info as Record<string, string> | null)?.['Conditions de paiement'] ?? null } : null}
+              product={{ title: product?.title ?? o.number, url: product?.source_url ?? items[0]?.url }}
+              qty={Number(items[0]?.qty ?? 1)}
+              unit={((items[0]?.details as string | undefined) ?? '').match(/Unité : ([^·]+)/)?.[1]?.trim() ?? 'unités'}
+              options={optionText || undefined}
+              address={tripRow?.china_address}
+              hasProforma={/proforma|pro forma|\bpi\b|invoice|facture/.test(fileNames) || helpReqs.some((h) => h.kind === 'proforma')}
+              hasProof={/paiement|payment|receipt|re[cç]u|virement|transfer|alipay/.test(fileNames)}
+            />
+          )}
+          {selfBuy && admin && ['open', 'accepted'].includes(o.status) && (
+            <form action={convertToCabahubBuy} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-4 text-sm ring-1 ring-slate-200">
+              <input type="hidden" name="order_id" value={o.id} />
+              <span>Le client n’arrive pas à acheter lui-même ? Passez la commande en « CabaHub achète pour moi » (acompte puis solde, prix des articles conservé).</span>
+              <button className="btn-secondary btn-sm">Convertir en achat par CabaHub</button>
+            </form>
+          )}
+          {(isClient || admin) && o.product_id && !['completed', 'cancelled'].includes(o.status) && (
+            <HelpBox
+              orderId={o.id}
+              back={`/commandes/${o.id}`}
+              kinds={selfBuy ? undefined : ['autre', 'traduire']}
+              requests={helpReqs as never}
+            />
+          )}
+          {isBuy && supplierVisible && !(selfBuy && isClient) && (o.supplier_info || o.supplier_contact || o.supplier_address) && (
             <Section title="Fournisseur">
               <dl className="grid gap-2 text-sm sm:grid-cols-[160px_1fr]">
                 {o.supplier_info && <><dt className="text-ink-soft">Fournisseur, n° de commande</dt><dd>{o.supplier_info}</dd></>}
@@ -418,7 +463,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                 {payments.map((p) => (
                   <div key={p.id} className="rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200">
                     <div className="flex items-center justify-between">
-                      <div className="font-semibold">{p.kind === 'goods' ? 'Marchandise (avant achat)' : 'Paiement à la remise'}</div>
+                      <div className="font-semibold">{p.kind === 'goods' ? (o.advance_pct != null ? `Acompte de ${Number(o.advance_pct)} % (avant achat)` : 'Marchandise (avant achat)') : o.advance_pct != null ? `Solde de ${100 - Number(o.advance_pct)} % (à la remise)` : 'Paiement à la remise'}</div>
                       <StatusBadge map={PAY_STATUS} value={p.status} />
                     </div>
                     <div className="mt-1 text-lg font-bold">{da(p.amount_da)}</div>
@@ -559,7 +604,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                     <input type="hidden" name="what" value="payment" />
                     <input type="hidden" name="payment_id" value={p.id} />
                     <select name="pay_status" defaultValue={p.status} className="input">
-                      {Object.entries(PAY_STATUS).map(([k, v]) => <option key={k} value={k}>{p.kind === 'goods' ? 'Marchandise' : 'Final'} : {v.label}</option>)}
+                      {Object.entries(PAY_STATUS).map(([k, v]) => <option key={k} value={k}>{p.kind === 'goods' ? 'Acompte' : 'Solde'} : {v.label}</option>)}
                     </select>
                     <button className="btn-secondary btn-sm">OK</button>
                   </form>

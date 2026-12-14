@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { createProductRequest } from '@/app/actions/catalog';
 import { productOrder } from '@/app/actions/orders';
 import { Logo } from '@/components/brand';
+import { BuyModes } from '@/components/BuyModes';
 import { ProductCard } from '@/components/ProductCard';
 import { ProductGallery } from '@/components/ProductGallery';
 import { ProductOrderForm } from '@/components/ProductOrderForm';
@@ -180,26 +181,12 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
           </aside>
 
           <div className="space-y-6 lg:col-start-1 lg:row-start-2">
-            <section className="card p-6">
-              <h2 className="h2">Comment se passe votre commande</h2>
-              <ol className="mt-4 space-y-4">
-                {[
-                  ['Aujourd’hui', 'Vous commandez', 'Sans compte. Le prix est calculé et figé tout de suite.'],
-                  ['Sous 24 h', 'CabaHub vous appelle sur WhatsApp', 'Nous confirmons la quantité et vous donnons les coordonnées de paiement de l’importateur.'],
-                  [trip ? `Avant le ${d(trip.order_deadline)}` : 'Après confirmation', 'Vous payez la marchandise', 'À l’importateur (CCP, BaridiMob, virement). Vous déposez le reçu sur CabaHub, il confirme.'],
-                  [trip ? `Vers le ${d(trip.depart_date)}` : 'Au prochain départ', `L’importateur ${imp} achète chez le fournisseur ${fid}`, 'Il paie, contrôle la marchandise, envoie le ticket et les photos. Le fournisseur livre à son hôtel.'],
-                  [delivery ? `Le ${d(delivery)}` : 'À l’arrivée en Algérie', 'Vous recevez votre commande', `Remise ${trip?.handover_place ? `à ${trip.handover_place}` : 'au lieu convenu'} contre votre code à 4 chiffres. Vous payez alors le transport et le service.`],
-                ].map(([when, a, b], i) => (
-                  <li key={i} className="flex gap-4">
-                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-brand-600 text-sm font-bold text-white">{i + 1}</span>
-                    <div>
-                      <div className="text-xs font-semibold uppercase tracking-wide text-brand-600">{when}</div>
-                      <div className="font-semibold">{a}</div>
-                      <div className="muted">{b}</div>
-                    </div>
-                  </li>
-                ))}
-              </ol>
+            <section className="card p-6" id="comment-acheter">
+              <div className="flex flex-wrap items-end justify-between gap-2">
+                <h2 className="h2">Deux façons d’acheter ce produit</h2>
+                <Link href="/comment-acheter" className="text-sm font-semibold text-brand-700 underline">Tout comprendre en 2 minutes</Link>
+              </div>
+              <div className="mt-4"><BuyModes advancePct={calc?.pricing.advancePct ?? 70} /></div>
             </section>
 
             <section className="grid gap-4 sm:grid-cols-2">
@@ -277,7 +264,8 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
               <div className="mt-3 divide-y divide-slate-200">
                 {[
                   ['Puis-je acheter moi-même au fournisseur ?', 'Oui. Choisissez « J’achète moi-même depuis l’Algérie » en commandant. Après confirmation, CabaHub vous donne les coordonnées du fournisseur : vous le payez directement (carte internationale, virement), il livre l’importateur CabaHub en Chine, et nous ramenons la marchandise. Vous ne payez à CabaHub que le transport et le service, à la remise.'],
-                  ['Pourquoi payer la marchandise avant ?', 'L’importateur achète avec sa propre carte en Chine : il a besoin de votre paiement avant de partir. Vous payez directement l’importateur, jamais CabaHub, et le reçu reste enregistré sur la commande.'],
+                  [`Pourquoi un acompte de ${calc?.pricing.advancePct ?? 70} % ?`, 'L’importateur achète en Chine avec sa propre carte : votre acompte lui permet de payer le fournisseur. Vous le versez directement à l’importateur, jamais à CabaHub, et le reçu reste enregistré sur votre commande. Le solde se paie à la livraison.'],
+                  ['Je ne sais pas négocier ou payer un fournisseur chinois', 'Choisissez « CabaHub achète pour moi » : nous nous occupons de tout. Si vous achetez vous-même, demandez notre aide depuis votre commande : nous négocions, traduisons et vérifions la facture pour vous.'],
                   ['Et si le produit n’est pas conforme ou indisponible ?', 'L’importateur envoie photos et ticket avant de ramener la marchandise. S’il manque quelque chose, vous choisissez : remplacement ou remboursement de la marchandise non achetée.'],
                   ['Le prix peut-il changer ?', `Le prix est figé à la commande. Seul le transport suit le poids réel pesé au départ : si l’écart dépasse votre estimation, il vous est demandé d’accepter avant tout changement.`],
                   ['Est-ce légal ?', 'Oui : les importateurs CabaHub exercent sous le statut de micro-importateur (auto-entrepreneur). CabaHub génère les documents d’achat, de déclaration et de remise.'],
