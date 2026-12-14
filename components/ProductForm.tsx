@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
+import { useFormStatus } from 'react-dom';
 import type { LinkInfo } from '@/app/actions/catalog';
 import type { PriceInput } from '@/lib/calc';
 import { parseTiers, PLATFORMS, quote, TRUST } from '@/lib/catalog-shared';
@@ -66,8 +67,42 @@ export function ProductForm({
   const [pending, start] = useTransition();
   const bm = useRef<HTMLAnchorElement>(null);
 
+  const [priceCheck, setPriceCheck] = useState(false);
+  const [priceDiff, setPriceDiff] = useState<string[]>([]);
+
+  /** Fiche déjà au catalogue : on ne met à jour que les prix, le minimum et les chiffres, et on montre les changements. */
+  const applyPrices = (d: ImportData) => {
+    const old = { price: Number(p?.unit_price), max: p?.price_max != null ? Number(p.price_max) : undefined, cur: p?.price_currency, moq: Number(p?.moq_units), tiers: ((p?.price_tiers ?? []) as { min: number; price: number }[]).map((t) => `${Number(t.min)} : ${Number(t.price)}`).join(' / ') };
+    const diffs: string[] = [];
+    const newTiers = (d.tiers ?? []).map((t) => `${t.min} : ${t.price}`).join(' / ');
+    if (d.price && d.price !== old.price) diffs.push(`Prix : ${old.price} → ${d.price} ${d.currency ?? old.cur}`);
+    if ((d.priceMax ?? undefined) !== old.max && (d.priceMax || old.max)) diffs.push(`Prix maximum : ${old.max ?? '—'} → ${d.priceMax ?? '—'}`);
+    if (d.currency && d.currency !== old.cur) diffs.push(`Devise : ${old.cur} → ${d.currency}`);
+    if (d.moq && d.moq !== old.moq) diffs.push(`Minimum : ${old.moq} → ${d.moq}`);
+    if (newTiers !== old.tiers && (newTiers || old.tiers)) diffs.push(`Paliers : ${old.tiers || 'aucun'} → ${newTiers || 'aucun'}`);
+    if (d.price) setPrice(String(d.price));
+    setPriceMax(d.priceMax ? String(d.priceMax) : '');
+    if (d.currency && rates[d.currency]) setCur(d.currency);
+    if (d.moq) setMoq(String(d.moq));
+    setTiersText((d.tiers ?? []).map((t) => `${t.min} : ${t.price}`).join('\n'));
+    if (d.stats && Object.keys(d.stats).length) setStats(d.stats);
+    setSupInfo(d.supplier?.info && Object.keys(d.supplier.info).length ? d.supplier.info : null);
+    setPriceCheck(true);
+    setPriceDiff(diffs);
+    setMsg(
+      diffs.length
+        ? `⚠️ Le fournisseur a changé ses prix. Vérifiez puis enregistrez : les nouvelles commandes prendront le nouveau prix (les commandes passées gardent le leur).`
+        : '✅ Prix vérifiés sur le site du fournisseur : rien n’a changé. Enregistrez pour noter la date de vérification.',
+    );
+  };
+
   const apply = (raw: ImportData, source: string) => {
     const d = cleanImport(raw);
+    if (p && !d.legacy) {
+      applyPrices(d);
+      return;
+    }
+    if (!d.legacy) setPriceCheck(true);
     if (d.url) setUrl(d.url);
     if (d.title) setTitle(d.title);
     if (d.images?.length) setImgUrls(d.images);
@@ -183,6 +218,7 @@ export function ProductForm({
       {prefill?.requestId && <input type="hidden" name="request_id" value={prefill.requestId} />}
       {imgUrls.map((u) => <input key={u} type="hidden" name="image_url" value={u} />)}
       <input type="hidden" name="source_stats" value={JSON.stringify(stats)} />
+      {priceCheck && <input type="hidden" name="price_check" value="1" />}
       {supInfo && <input type="hidden" name="supplier_info_json" value={JSON.stringify(supInfo)} />}
       <div className="space-y-6">
         <section className="card space-y-4 p-5">
@@ -247,6 +283,11 @@ export function ProductForm({
             </div>
           )}
           {msg && <p className="rounded-lg bg-slate-50 p-2 text-sm">{msg}</p>}
+          {priceDiff.length > 0 && (
+            <ul className="space-y-1 rounded-lg bg-amber-50 p-3 text-sm font-medium text-amber-900 ring-1 ring-amber-200">
+              {priceDiff.map((x) => <li key={x}>• {x}</li>)}
+            </ul>
+          )}
           <label className="block"><span className="label">Lien d’origine</span><input name="source_url" value={url} onChange={(e) => setUrl(e.target.value)} type="url" className="input" /></label>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="show_source" defaultChecked={!!p?.show_source} /> Montrer le lien d’origine aux clients (déconseillé : ils pourraient contourner CabaHub)</label>
         </section>
@@ -410,7 +451,7 @@ export function ProductForm({
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="featured" defaultChecked={!!p?.featured} /> Mettre en avant</label>
           </div>
         </section>
-        <button className="btn-primary">{p ? 'Enregistrer' : 'Créer le produit'}</button>
+        <SaveButton label={p ? 'Enregistrer' : 'Créer le produit'} />
       </div>
 
       <aside className="lg:sticky lg:top-6 lg:self-start">
@@ -451,5 +492,15 @@ function SupplierInfo({ info, note }: { info: Record<string, string>; note?: str
         ))}
       </dl>
     </details>
+  );
+}
+
+/** Bouton d’enregistrement désactivé pendant l’envoi (évite les doublons au double clic). */
+function SaveButton({ label }: { label: string }) {
+  const { pending } = useFormStatus();
+  return (
+    <button className="btn-primary" disabled={pending} aria-busy={pending}>
+      {pending ? 'Enregistrement…' : label}
+    </button>
   );
 }

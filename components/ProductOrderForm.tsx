@@ -41,7 +41,10 @@ export function ProductOrderForm({
 }) {
   const [qty, setQty] = useState(initialQty ?? calc.moq);
   const [details, setDetails] = useState(false);
-  const q = useMemo(() => quote(calc, qty), [calc, qty]);
+  const [mode, setMode] = useState<'cabahub' | 'self'>('cabahub');
+  const self = mode === 'self';
+  const q = useMemo(() => quote(calc, qty, self ? 'buy_paid' : 'buy_advance'), [calc, qty, self]);
+  const goodsForeign = Math.round(q.qty * q.unitPrice * 100) / 100;
   const set = (v: number) => setQty(Math.min(calc.maxUnits, Math.max(calc.moq, Math.round(v / calc.step) * calc.step)));
   const before = q.t.goodsPayment;
   const after = q.t.total - before;
@@ -50,6 +53,26 @@ export function ProductOrderForm({
     <form action={action} className="space-y-5">
       <input type="hidden" name="product_id" value={productId} />
       <input type="hidden" name="qty" value={qty} />
+      <input type="hidden" name="mode" value={mode} />
+      <div role="radiogroup" aria-label="Mode d’achat" className="grid gap-2">
+        <span className="label">Qui paie le fournisseur ?</span>
+        {[
+          ['cabahub', 'CabaHub achète pour moi', 'Vous payez en dinars à l’importateur. Il paie le fournisseur en Chine, contrôle et ramène. Vous ne vous occupez de rien.'],
+          ['self', 'J’achète moi-même depuis l’Algérie', 'Vous payez directement le fournisseur (carte internationale, virement). CabaHub vous donne ses coordonnées après confirmation, puis ramène la marchandise. Vous ne payez à CabaHub que le transport et le service.'],
+        ].map(([k, t, x]) => (
+          <button
+            type="button"
+            key={k}
+            role="radio"
+            aria-checked={mode === k}
+            onClick={() => setMode(k as 'cabahub' | 'self')}
+            className={`rounded-xl p-3 text-left text-sm ring-1 transition ${mode === k ? 'bg-brand-50 ring-2 ring-brand-600' : 'bg-white ring-slate-200 hover:ring-slate-300'}`}
+          >
+            <span className="flex items-center gap-2 font-semibold"><span className={`grid h-4 w-4 place-items-center rounded-full ring-2 ${mode === k ? 'ring-brand-600' : 'ring-slate-300'}`}>{mode === k && <span className="h-2 w-2 rounded-full bg-brand-600" />}</span>{t}</span>
+            <span className="mt-1 block text-xs text-ink-soft">{x}</span>
+          </button>
+        ))}
+      </div>
       <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
 
       {variants.map((v, i) => (
@@ -103,15 +126,22 @@ export function ProductOrderForm({
       <div className="rounded-xl bg-slate-50 p-4 text-sm ring-1 ring-slate-200">
         <div className="flex items-end justify-between">
           <div>
-            <div className="text-ink-soft">Total tout compris, livré en Algérie</div>
+            <div className="text-ink-soft">{self ? 'À payer à CabaHub (transport + service)' : 'Total tout compris, livré en Algérie'}</div>
             <div className="text-3xl font-extrabold text-brand-600">{fmt(q.t.total)}</div>
           </div>
-          <div className="text-right text-xs text-ink-soft">soit {fmt(q.perUnit)} / {u}</div>
+          <div className="text-right text-xs text-ink-soft">soit {fmt(q.perUnit)}{self ? ' de transport' : ''} / {u}</div>
         </div>
         <button type="button" onClick={() => setDetails((x) => !x)} className="mt-2 text-xs font-semibold text-brand-700 underline">
           {details ? 'Masquer' : 'Voir'} le détail du prix
         </button>
-        {details && (
+        {details && self && (
+          <div className="mt-2 divide-y divide-slate-200">
+            <Line label="Transport Chine → Algérie" hint={`${q.t.billableKg} kg × ${fmt(q.t.billableKg ? q.t.transportClient / q.t.billableKg : 0)}/kg (poids réel pesé au départ)`} value={fmt(q.t.transportClient)} />
+            <Line label="Frais de service CabaHub" hint="Récupération chez l’importateur, suivi, documents, remise" value={fmt(q.t.serviceFee)} />
+            <Line label="Total CabaHub" value={fmt(q.t.total)} strong />
+          </div>
+        )}
+        {details && !self && (
           <div className="mt-2 divide-y divide-slate-200">
             <Line label={`Prix du fournisseur`} hint={`${qty} ${u} × ${num2(q.unitPrice)} ${calc.priceCurrency}, au taux CabaHub (1 ${calc.priceCurrency} = ${calc.priceRateDa} DA)`} value={fmt(q.supplierDa)} />
             <Line label={`Frais de paiement en Chine (${calc.feePct} %)`} hint="Paiement Alipay ou carte internationale de l’importateur" value={fmt(q.feeDa)} />
@@ -121,11 +151,20 @@ export function ProductOrderForm({
             <Line label="Total" value={fmt(q.t.total)} strong />
           </div>
         )}
-        <div className="mt-3 space-y-2 rounded-lg bg-white p-3 ring-1 ring-slate-200">
-          <div className="text-xs font-semibold uppercase tracking-wide text-ink-soft">Vous payez en 2 fois, jamais sur le site</div>
-          <div className="flex justify-between gap-3"><span><b>1.</b> Avant l’achat ({deadline}), à l’importateur : marchandise + frais + commission</span><b className="shrink-0">{fmt(before)}</b></div>
-          <div className="flex justify-between gap-3"><span><b>2.</b> À la remise ({deliveryDate}) : transport + service</span><b className="shrink-0">{fmt(after)}</b></div>
-        </div>
+        {self ? (
+          <div className="mt-3 space-y-2 rounded-lg bg-white p-3 ring-1 ring-slate-200">
+            <div className="text-xs font-semibold uppercase tracking-wide text-ink-soft">Ce que vous payez, et à qui</div>
+            <div className="flex justify-between gap-3"><span><b>1.</b> Au fournisseur, directement par vous (prix affiché par le fournisseur, hors frais de votre banque)</span><b className="shrink-0">≈ {num2(goodsForeign)} {calc.priceCurrency}</b></div>
+            <div className="flex justify-between gap-3"><span><b>2.</b> À la remise ({deliveryDate}) : transport + service CabaHub</span><b className="shrink-0">{fmt(q.t.total)}</b></div>
+            <p className="text-xs text-ink-soft">Le prix du fournisseur peut changer : vous le confirmez avec lui avant de payer. CabaHub n’encaisse jamais la marchandise et n’est pas responsable du paiement que vous faites au fournisseur.</p>
+          </div>
+        ) : (
+          <div className="mt-3 space-y-2 rounded-lg bg-white p-3 ring-1 ring-slate-200">
+            <div className="text-xs font-semibold uppercase tracking-wide text-ink-soft">Vous payez en 2 fois, jamais sur le site</div>
+            <div className="flex justify-between gap-3"><span><b>1.</b> Avant l’achat ({deadline}), à l’importateur : marchandise + frais + commission</span><b className="shrink-0">{fmt(before)}</b></div>
+            <div className="flex justify-between gap-3"><span><b>2.</b> À la remise ({deliveryDate}) : transport + service</span><b className="shrink-0">{fmt(after)}</b></div>
+          </div>
+        )}
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
@@ -141,7 +180,7 @@ export function ProductOrderForm({
       </div>
       <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" name="cgu" required className="mt-1" />
-        <span>J’ai compris le prix et le paiement en 2 fois. J’accepte les conditions de CabaHub, qui m’appelle sur WhatsApp pour confirmer.</span>
+        <span>{self ? 'J’ai compris que je paie moi-même le fournisseur et que CabaHub ramène la marchandise.' : 'J’ai compris le prix et le paiement en 2 fois.'} J’accepte les conditions de CabaHub, qui m’appelle sur WhatsApp pour confirmer.</span>
       </label>
       <button className="btn-primary w-full py-4 text-base">Commander · {fmt(q.t.total)}</button>
       <p className="text-center text-xs text-ink-soft">Sans création de compte · Confirmation WhatsApp sous 24 h · Prix figé à la commande</p>

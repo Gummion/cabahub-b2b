@@ -146,3 +146,33 @@ export async function submitSettlement(fd: FormData) {
   await notifyAdmins(`Règlement de ${amount} DA envoyé par ${u.company}`, '/admin/soldes');
   done('/importateur/solde', 'Règlement envoyé. CabaHub va le valider.');
 }
+
+/** Un importateur propose une nouvelle destination : elle reste fermée jusqu’à validation et tarification par CabaHub. */
+export async function proposeRoute(fd: FormData) {
+  const u = await requireUser(['importer']);
+  const back = '/importateur/prix';
+  const origin = str(fd.get('origin_city'));
+  const country = str(fd.get('origin_country'));
+  const dest = str(fd.get('dest_city')) || 'Alger';
+  const currency = str(fd.get('currency'));
+  const rate = num(fd.get('proposed_rate_da'));
+  if (origin.length < 2 || country.length < 2) fail(back, 'Indiquez la ville et le pays de départ.');
+  if (!(rate > 0)) fail(back, 'Indiquez le tarif au kg que vous proposez.');
+  const cur = await one('SELECT code FROM currencies WHERE code = $1', [currency]);
+  if (!cur) fail(back, 'Choisissez la devise utilisée sur place.');
+  const dup = await one(
+    `SELECT id, approval FROM routes WHERE lower(origin_city) = lower($1) AND lower(dest_city) = lower($2) AND approval <> 'refused'`,
+    [origin, dest],
+  );
+  if (dup) fail(back, dup.approval === 'pending' ? 'Cette destination est déjà en attente de validation.' : 'Ce trajet existe déjà : choisissez-le pour votre voyage.');
+  const open = await one(`SELECT COUNT(*)::int AS c FROM routes WHERE proposed_by = $1 AND approval = 'pending'`, [u.id]);
+  if (Number(open?.c ?? 0) >= 5) fail(back, 'Vous avez déjà 5 propositions en attente.');
+  const r = await one(
+    `INSERT INTO routes (origin_city, origin_country, dest_city, currency, importer_rate_da, active, approval, proposed_by, proposed_rate_da, proposal_note)
+     VALUES ($1,$2,$3,$4,$5,false,'pending',$6,$5,$7) RETURNING id`,
+    [origin, country, dest, currency, rate, u.id, str(fd.get('note')) || null],
+  );
+  await audit(u.id, 'destination_proposee', 'route', r!.id, { origin, dest, rate });
+  await notifyAdmins(`Nouvelle destination proposée : ${origin} → ${dest} (${rate} DA/kg) par ${u.company ?? u.full_name}`, '/admin/prix#propositions');
+  done(back, 'Destination proposée. CabaHub vérifie et fixe le prix, vous serez prévenu.');
+}

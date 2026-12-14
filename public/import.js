@@ -477,7 +477,7 @@
   extractTranslated().then(function (data) {
     box.textContent = 'CabaHub : fiche lue' + (data.translated ? ' et traduite' : '') + ', ouverture…';
     var b64 = btoa(unescape(encodeURIComponent(JSON.stringify(data))));
-    var target = ORIGIN + '/admin/produits/nouveau#import=' + encodeURIComponent(b64);
+    var target = ORIGIN + '/admin/produits/nouveau?source=' + encodeURIComponent(data.url || '') + '#import=' + encodeURIComponent(b64);
     if (w) w.location.href = target; else if (!window.open(target, '_blank')) alert('Autorisez les fenêtres pop-up pour ce site, puis recommencez.');
     setTimeout(function () { box.remove(); }, 2500);
   }).catch(function (e) {

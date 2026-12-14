@@ -330,3 +330,12 @@ ALTER TABLE products ADD COLUMN IF NOT EXISTS source_stats JSONB NOT NULL DEFAUL
 ALTER TABLE products ADD COLUMN IF NOT EXISTS publish_on_validation BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE suppliers ADD COLUMN IF NOT EXISTS address TEXT;
 ALTER TABLE suppliers ADD COLUMN IF NOT EXISTS source_info JSONB NOT NULL DEFAULT '{}';
+-- Destinations proposées par les importateurs (validées et tarifées par l'admin) ; suivi des prix fournisseur
+ALTER TABLE routes ADD COLUMN IF NOT EXISTS approval TEXT NOT NULL DEFAULT 'approved';
+ALTER TABLE routes ADD COLUMN IF NOT EXISTS proposed_by INT REFERENCES users(id);
+ALTER TABLE routes ADD COLUMN IF NOT EXISTS proposed_rate_da NUMERIC;
+ALTER TABLE routes ADD COLUMN IF NOT EXISTS proposal_note TEXT;
+ALTER TABLE routes ADD COLUMN IF NOT EXISTS admin_note TEXT;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS price_checked_at TIMESTAMPTZ;
+CREATE TABLE IF NOT EXISTS product_price_history (id SERIAL PRIMARY KEY, product_id INT NOT NULL REFERENCES products(id) ON DELETE CASCADE, unit_price NUMERIC, price_max NUMERIC, price_currency TEXT, price_tiers JSONB NOT NULL DEFAULT '[]', moq_units NUMERIC, source TEXT NOT NULL DEFAULT 'import', changed BOOLEAN NOT NULL DEFAULT false, note TEXT, created_by INT REFERENCES users(id), created_at TIMESTAMPTZ NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS product_price_history_product ON product_price_history(product_id, created_at DESC);

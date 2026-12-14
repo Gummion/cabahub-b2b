@@ -96,7 +96,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
                   <div className="mt-3">
                     <span className="text-3xl font-extrabold text-brand-600">{n(refQ.perUnit)} DA</span>
                     <span className="text-ink-soft"> / {p.unit_label}</span>
-                    <div className="text-xs text-ink-soft">Tout compris, livré en Algérie, pour {ref} {p.unit_label}. Le prix exact se calcule selon votre quantité.</div>
+                    <div className="text-xs text-ink-soft">Tout compris, livré en Algérie, pour {ref} {p.unit_label}. Le prix exact se calcule selon votre quantité.{p.price_checked_at ? ` Prix fournisseur vérifié le ${d(p.price_checked_at)}.` : ''}</div>
                   </div>
                 )}
                 <div className="mt-4 flex flex-wrap gap-2 text-xs font-semibold">
@@ -276,6 +276,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
               <h2 className="h2">Vos questions</h2>
               <div className="mt-3 divide-y divide-slate-200">
                 {[
+                  ['Puis-je acheter moi-même au fournisseur ?', 'Oui. Choisissez « J’achète moi-même depuis l’Algérie » en commandant. Après confirmation, CabaHub vous donne les coordonnées du fournisseur : vous le payez directement (carte internationale, virement), il livre l’importateur CabaHub en Chine, et nous ramenons la marchandise. Vous ne payez à CabaHub que le transport et le service, à la remise.'],
                   ['Pourquoi payer la marchandise avant ?', 'L’importateur achète avec sa propre carte en Chine : il a besoin de votre paiement avant de partir. Vous payez directement l’importateur, jamais CabaHub, et le reçu reste enregistré sur la commande.'],
                   ['Et si le produit n’est pas conforme ou indisponible ?', 'L’importateur envoie photos et ticket avant de ramener la marchandise. S’il manque quelque chose, vous choisissez : remplacement ou remboursement de la marchandise non achetée.'],
                   ['Le prix peut-il changer ?', `Le prix est figé à la commande. Seul le transport suit le poids réel pesé au départ : si l’écart dépasse votre estimation, il vous est demandé d’accepter avant tout changement.`],

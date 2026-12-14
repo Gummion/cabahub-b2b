@@ -1,4 +1,5 @@
-import { addOverride, bulkAdjust, saveRoute, toggleOverride } from '@/app/actions/admin';
+import { addOverride, bulkAdjust, decideRoute, saveRoute, toggleOverride } from '@/app/actions/admin';
+import { DecisionButton } from '@/components/DecisionButton';
 import { Badge, Flash, PageHeader, Section } from '@/components/ui';
 import { requireAdmin } from '@/lib/auth';
 import { qp, Row } from '@/lib/db';
@@ -32,7 +33,7 @@ export default async function Prix({ searchParams }: { searchParams: Promise<Rec
   await requireAdmin();
   const s = await getSettings();
   const [routes, currencies, overrides, importers, clients] = await Promise.all([
-    qp('SELECT * FROM routes ORDER BY active DESC, origin_city'),
+    qp(`SELECT * FROM routes WHERE approval = 'approved' ORDER BY active DESC, origin_city`),
     qp('SELECT * FROM currencies ORDER BY code'),
     qp(`SELECT po.*, r.origin_city, r.dest_city, i.company AS importer, c.company AS client FROM price_overrides po
         LEFT JOIN routes r ON r.id = po.route_id LEFT JOIN users i ON i.id = po.importer_id LEFT JOIN users c ON c.id = po.client_id
@@ -41,6 +42,11 @@ export default async function Prix({ searchParams }: { searchParams: Promise<Rec
     qp(`SELECT id, company FROM users WHERE role = 'client' ORDER BY company`),
   ]);
   const countries = [...new Set(routes.map((r) => r.origin_country))];
+  const proposals = await qp(
+    `SELECT r.*, u.company, u.full_name, u.verified,
+       (SELECT COUNT(*) FROM trips t WHERE t.importer_id = r.proposed_by AND t.status IN ('completed','published','full'))::int AS trips
+     FROM routes r LEFT JOIN users u ON u.id = r.proposed_by WHERE r.approval = 'pending' ORDER BY r.created_at`,
+  );
   return (
     <>
       <PageHeader
@@ -49,6 +55,40 @@ export default async function Prix({ searchParams }: { searchParams: Promise<Rec
       />
       <Flash sp={sp} />
       <div className="space-y-6">
+        {proposals.length > 0 && (
+          <div id="propositions">
+            <Section title={`Destinations proposées par les importateurs (${proposals.length})`}>
+              <p className="muted mb-3">Elles restent fermées tant que vous ne les validez pas. Vous fixez le tarif : l’importateur ne fixe jamais le prix.</p>
+              <div className="space-y-3">
+                {proposals.map((r) => (
+                  <form key={r.id} action={decideRoute} className="rounded-xl bg-amber-50 p-4 ring-1 ring-amber-200">
+                    <input type="hidden" name="id" value={r.id} />
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                      <div><b>{r.origin_city} ({r.origin_country}) → {r.dest_city}</b> · proposé par <a className="link" href={`/admin/utilisateurs/${r.proposed_by}`}>{r.company || r.full_name}</a>{r.verified ? ' (vérifié)' : ''} · {r.trips} voyage(s) · le {d(r.created_at)}</div>
+                      <div>Tarif souhaité : <b>{n(r.proposed_rate_da)} DA/kg</b> · devise {r.currency}</div>
+                    </div>
+                    {r.proposal_note && <p className="mt-1 text-sm italic">« {r.proposal_note} »</p>}
+                    <div className="mt-3 grid items-end gap-2 md:grid-cols-[1fr_1fr_1fr_0.8fr_1fr_0.8fr_0.8fr_0.9fr]">
+                      <label className="block"><span className="text-xs text-ink-soft">Départ</span><input name="origin_city" defaultValue={r.origin_city} className="input" /></label>
+                      <label className="block"><span className="text-xs text-ink-soft">Pays</span><input name="origin_country" defaultValue={r.origin_country} className="input" /></label>
+                      <label className="block"><span className="text-xs text-ink-soft">Arrivée</span><input name="dest_city" defaultValue={r.dest_city} className="input" /></label>
+                      <label className="block"><span className="text-xs text-ink-soft">Devise</span><select name="currency" defaultValue={r.currency} className="input">{currencies.map((c) => <option key={c.code}>{c.code}</option>)}</select></label>
+                      <label className="block"><span className="text-xs text-ink-soft">Tarif importateur DA/kg</span><input name="importer_rate_da" defaultValue={r.proposed_rate_da ?? ''} className="input" /></label>
+                      <label className="block"><span className="text-xs text-ink-soft">Marge %</span><input name="margin_pct" placeholder="défaut" className="input" /></label>
+                      <label className="block"><span className="text-xs text-ink-soft">Achat %</span><input name="purchase_pct" placeholder="défaut" className="input" /></label>
+                      <label className="block"><span className="text-xs text-ink-soft">Frais DA</span><input name="service_fee_da" placeholder="défaut" className="input" /></label>
+                    </div>
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <input name="admin_note" className="input max-w-md" placeholder="Note pour l’importateur (facultatif)" />
+                      <DecisionButton value="approve" className="btn-primary btn-sm">Valider avec ce prix</DecisionButton>
+                      <DecisionButton value="refuse" className="btn-secondary btn-sm">Refuser</DecisionButton>
+                    </div>
+                  </form>
+                ))}
+              </div>
+            </Section>
+          </div>
+        )}
         <Section title="Trajets">
           <div className="space-y-3">
             {routes.map((r) => (

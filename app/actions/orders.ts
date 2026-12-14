@@ -182,14 +182,15 @@ export async function productOrder(fd: FormData) {
   if (!(qty >= c.moq)) fail(formPath, `Quantité minimum : ${c.moq} ${c.unitLabel}.`);
   if (qty > c.maxUnits) fail(formPath, `Il reste ${c.maxUnits} ${c.unitLabel} disponibles sur ce départ.`);
   if (Math.abs(qty / c.step - Math.round(qty / c.step)) > 1e-9) fail(formPath, `La quantité doit être un multiple de ${c.step}.`);
-  const q = quote(c, qty);
+  const selfBuy = str(fd.get('mode')) === 'self';
+  const q = quote(c, qty, selfBuy ? 'buy_paid' : 'buy_advance');
   const s = ctx.supplier;
   if (ctx.trip) fd.set('trip_id', String(ctx.trip.id));
   else {
     fd.delete('trip_id');
     fd.set('route_id', String(ctx.route!.id));
   }
-  fd.set('type', 'buy_advance');
+  fd.set('type', selfBuy ? 'buy_paid' : 'buy_advance');
   fd.set('est_weight_kg', String(Math.round(qty * c.unitWeight * 1000) / 1000));
   fd.set('item_label', `${p.title}`);
   fd.set('item_qty', String(qty));
@@ -203,10 +204,11 @@ export async function productOrder(fd: FormData) {
   });
   fd.set('item_details', `Unité : ${c.unitLabel}${opts.length ? ' · ' + opts.join(' · ') : ''} · produit catalogue CabaHub P-${p.id}`);
   if (opts.length) fd.set('notes', [str(fd.get('notes')), `Options : ${opts.join(', ')}`].filter(Boolean).join(' · '));
-  fd.set('local_fees', String(Math.round(q.fee * 100) / 100));
+  fd.set('local_fees', selfBuy ? '0' : String(Math.round(q.fee * 100) / 100));
   fd.set('supplier_info', s ? `${s.name} (${PLATFORMS[s.platform] ?? s.platform})` : '');
   fd.set('supplier_contact', s?.contact ?? '');
   fd.set('supplier_address', [s?.city, s?.country].filter(Boolean).join(', '));
+  if (selfBuy) fd.set('notes', [str(fd.get('notes')), `ACHAT PAR LE CLIENT : il paie lui-même le fournisseur (env. ${Math.round(q.goods * 100) / 100} ${c.routeCurrency}) ; CabaHub ramène la marchandise.`].filter(Boolean).join(' · '));
   if (!str(fd.get('notes'))) fd.set('notes', `Produit du catalogue CabaHub : ${p.title}`);
   await guestCheckout(fd, formPath, { productId: p.id, supplierId: s?.id });
 }

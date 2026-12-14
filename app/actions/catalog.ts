@@ -287,7 +287,7 @@ export async function saveProduct(fd: FormData) {
   const tiers = parseTiers(str(fd.get('price_tiers')));
   const variants = parseVariants(str(fd.get('variants')));
   const stats = jsonObj(fd.get('source_stats'));
-  const prev = id ? await one('SELECT images FROM products WHERE id = $1', [id]) : null;
+  const prev = id ? await one('SELECT images, unit_price, price_max, price_currency, price_tiers, moq_units FROM products WHERE id = $1', [id]) : null;
   const remove = new Set(fd.getAll('remove_image').map(Number));
   const images: number[] = ((prev?.images as number[]) ?? []).filter((x) => !remove.has(x));
   for (const f of fd.getAll('images')) {
@@ -342,10 +342,38 @@ export async function saveProduct(fd: FormData) {
     unit_weight_kg, moq_units, step_units, max_units, payment_fee_pct, trip_id, delivery_date, status, featured, route_id, price_max,
     price_tiers, variants, video_url, lead_time, ship_from, pack_info, certifications, source_stats, publish_on_validation`;
   let pid = id;
+  // Suivi des prix : on compare avec l’enregistrement précédent.
+  const priceMax = str(fd.get('price_max')) ? num(fd.get('price_max')) : null;
+  const curCode = str(fd.get('price_currency')) || 'USD';
+  const moqNow = Math.max(1, num(fd.get('moq_units'), 1));
+  const tiersKey = (t: unknown) => JSON.stringify(((t ?? []) as { min: number; price: number }[]).map((x) => [Number(x.min), Number(x.price)]));
+  const priceChanged =
+    !!prev &&
+    (Number(prev.unit_price) !== unitPrice ||
+      (prev.price_max == null ? null : Number(prev.price_max)) !== priceMax ||
+      prev.price_currency !== curCode ||
+      Number(prev.moq_units) !== moqNow ||
+      tiersKey(prev.price_tiers) !== tiersKey(tiers));
+  const checked = str(fd.get('price_check')) === '1';
+  let changeNote = '';
   if (id) {
     const sets = cols.split(',').map((c, i) => `${c.trim()} = $${i + 1}`).join(', ');
     await qp(`UPDATE products SET ${sets}, updated_at = now() WHERE id = $${vals.length + 1}`, [...vals, id]);
     await audit(u.id, 'produit_modifie', 'product', id);
+    if (checked) await qp('UPDATE products SET price_checked_at = now() WHERE id = $1', [id]);
+    if (priceChanged || checked) {
+      await qp(
+        `INSERT INTO product_price_history (product_id, unit_price, price_max, price_currency, price_tiers, moq_units, source, changed, note, created_by)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+        [id, unitPrice, priceMax, curCode, JSON.stringify(tiers), moqNow, checked ? 'verification' : 'manuel', priceChanged,
+          priceChanged ? `Avant : ${Number(prev!.unit_price)} ${prev!.price_currency}${prev!.price_max != null ? ' – ' + Number(prev!.price_max) : ''}, min ${Number(prev!.moq_units)}` : null, u.id],
+      );
+      if (priceChanged) {
+        const pct = Number(prev!.unit_price) ? Math.round(((unitPrice - Number(prev!.unit_price)) / Number(prev!.unit_price)) * 1000) / 10 : 0;
+        changeNote = ` Prix fournisseur mis à jour (${pct > 0 ? '+' : ''}${pct} %) : les nouvelles commandes utilisent ce prix, les commandes passées gardent le leur.`;
+        await audit(u.id, 'prix_fournisseur_change', 'product', id, { before: prev, after: { unitPrice, priceMax, curCode, moqNow, tiers } });
+      } else changeNote = ' Prix vérifiés : inchangés.';
+    }
   } else {
     const ph = vals.map((_, i) => `$${i + 1}`).join(',');
     const r = await one(
@@ -353,7 +381,11 @@ export async function saveProduct(fd: FormData) {
       [...vals, slugify(title) + '-' + Date.now().toString(36), u.id],
     );
     pid = r!.id;
-    await qp('UPDATE products SET slug = $1 WHERE id = $2', [`${slugify(title)}-${pid}`, pid]);
+    await qp('UPDATE products SET slug = $1, price_checked_at = CASE WHEN $3 THEN now() ELSE NULL END WHERE id = $2', [`${slugify(title)}-${pid}`, pid, checked]);
+    await qp(
+      `INSERT INTO product_price_history (product_id, unit_price, price_max, price_currency, price_tiers, moq_units, source, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+      [pid, unitPrice, priceMax, curCode, JSON.stringify(tiers), moqNow, checked ? 'import' : 'manuel', u.id],
+    );
     await audit(u.id, 'produit_cree', 'product', pid);
     const reqId = Number(fd.get('request_id')) || 0;
     if (reqId) {
@@ -365,7 +397,7 @@ export async function saveProduct(fd: FormData) {
   revalidatePath('/produits');
   done(
     `/admin/produits/${pid}`,
-    (status === 'published' ? 'Produit publié.' : 'Produit enregistré.') + (urls.length ? ` Photos importées : ${got} sur ${urls.length}.` : '') + warn,
+    (status === 'published' ? 'Produit publié.' : 'Produit enregistré.') + (urls.length ? ` Photos importées : ${got} sur ${urls.length}.` : '') + warn + changeNote,
   );
 }
 

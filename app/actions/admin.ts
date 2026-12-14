@@ -300,3 +300,31 @@ export async function createUserByAdmin(fd: FormData) {
   await audit(u.id, 'utilisateur_cree', 'user', r!.id, { role });
   redirect(`/admin/utilisateurs/${r!.id}?ok=${encodeURIComponent('Compte créé. Transmettez le mot de passe à la personne de façon privée.')}`);
 }
+
+/** Validation (avec prix fixé par CabaHub) ou refus d’une destination proposée par un importateur. */
+export async function decideRoute(fd: FormData) {
+  const u = await requireAdmin();
+  const back = '/admin/prix';
+  const id = Number(fd.get('id')) || 0;
+  const r = await one(`SELECT * FROM routes WHERE id = $1 AND approval = 'pending'`, [id]);
+  if (!r) fail(back, 'Proposition introuvable ou déjà traitée.');
+  const decision = str(fd.get('decision'));
+  const note = str(fd.get('admin_note')) || null;
+  if (decision === 'refuse') {
+    await qp(`UPDATE routes SET approval = 'refused', active = false, admin_note = $1 WHERE id = $2`, [note, id]);
+    await audit(u.id, 'destination_refusee', 'route', id);
+    if (r!.proposed_by) await notify(r!.proposed_by, `Votre destination ${r!.origin_city} → ${r!.dest_city} n’a pas été retenue.${note ? ' ' + note : ''}`, '/importateur/prix');
+    done(back, 'Proposition refusée.');
+  }
+  const rate = num(fd.get('importer_rate_da'));
+  if (!(rate > 0)) fail(back, 'Fixez le tarif importateur au kg.');
+  await qp(
+    `UPDATE routes SET approval = 'approved', active = true, importer_rate_da = $1, margin_pct = $2, purchase_pct = $3, service_fee_da = $4,
+       origin_city = $5, origin_country = $6, dest_city = $7, currency = $8, admin_note = $9 WHERE id = $10`,
+    [rate, optNum(fd.get('margin_pct')), optNum(fd.get('purchase_pct')), optNum(fd.get('service_fee_da')), str(fd.get('origin_city')) || r!.origin_city,
+     str(fd.get('origin_country')) || r!.origin_country, str(fd.get('dest_city')) || r!.dest_city, str(fd.get('currency')) || r!.currency, note, id],
+  );
+  await audit(u.id, 'destination_validee', 'route', id, { rate });
+  if (r!.proposed_by) await notify(r!.proposed_by, `Destination validée : ${r!.origin_city} → ${r!.dest_city} à ${rate} DA/kg. Vous pouvez publier un voyage.`, '/importateur/voyages/nouveau');
+  done(back, 'Destination validée et ouverte aux voyages.');
+}

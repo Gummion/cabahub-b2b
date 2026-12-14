@@ -47,7 +47,9 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const nxt = nextStatus(o);
   const isBuy = o.type !== 'transport';
   // Pour un produit du catalogue, le fournisseur est choisi par CabaHub : ses coordonnées restent cachées au client.
-  const supplierVisible = admin || (isClient && !o.product_id) || (isImporter && o.status !== 'open');
+  // Achat par le client lui-même (produit du catalogue) : il reçoit le fournisseur une fois la commande confirmée par CabaHub et acceptée.
+  const selfBuyOpen = o.type === 'buy_paid' && !!o.product_id && !['open', 'cancelled'].includes(o.status);
+  const supplierVisible = admin || (isClient && (!o.product_id || selfBuyOpen)) || (isImporter && o.status !== 'open');
   const supplier = o.supplier_id ? await one('SELECT * FROM suppliers WHERE id = $1', [o.supplier_id]) : null;
   const product = o.product_id ? await one('SELECT slug, title FROM products WHERE id = $1', [o.product_id]) : null;
   const myRating = supplier ? await one('SELECT id FROM supplier_ratings WHERE order_id = $1 AND user_id = $2', [o.id, u.id]) : null;
@@ -263,7 +265,14 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                 {o.supplier_contact && <><dt className="text-ink-soft">Contact</dt><dd className="font-medium">{o.supplier_contact}</dd></>}
                 {o.supplier_address && <><dt className="text-ink-soft">Adresse</dt><dd>{o.supplier_address}</dd></>}
               </dl>
-              <p className="mt-3 text-xs text-ink-soft">Les documents du fournisseur (facture pro forma, liste, photos) sont dans les pièces jointes ci-dessous.</p>
+              {isClient && selfBuyOpen ? (
+                <div className="mt-3 rounded-lg bg-brand-50 p-3 text-sm text-brand-900 ring-1 ring-brand-200">
+                  <b>Vous achetez vous-même.</b> Payez directement ce fournisseur depuis l’Algérie (carte internationale, virement), en lui demandant de livrer
+                  à l’importateur CabaHub. Déposez ensuite la facture ou la preuve de paiement dans les pièces jointes : l’importateur récupère la marchandise et la ramène.
+                </div>
+              ) : (
+                <p className="mt-3 text-xs text-ink-soft">Les documents du fournisseur (facture pro forma, liste, photos) sont dans les pièces jointes ci-dessous.</p>
+              )}
             </Section>
           )}
           {product && (
@@ -324,7 +333,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                         </td>
                         <td>
                           <div className="font-medium">{it.label}</div>
-                          {it.url && !(isClient && o.product_id) && <a href={it.url} target="_blank" rel="noopener noreferrer" className="link text-xs break-all">{it.url.slice(0, 60)}</a>}
+                          {it.url && !(isClient && o.product_id && !selfBuyOpen) && <a href={it.url} target="_blank" rel="noopener noreferrer" className="link text-xs break-all">{it.url.slice(0, 60)}</a>}
                         </td>
                         <td>{n(it.qty)}</td>
                         {o.type === 'buy_advance' && <td>{n(it.unit_price, 2)} {o.currency}</td>}

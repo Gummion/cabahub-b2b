@@ -111,14 +111,15 @@ export function parseVariants(s: string | null | undefined) {
     .slice(0, 6);
 }
 
-export function quote(c: ProductCalc, qty: number) {
+/** Prix livré pour une quantité. type « buy_paid » : le client paie lui-même le fournisseur, CabaHub facture transport + service. */
+export function quote(c: ProductCalc, qty: number, type: 'buy_advance' | 'buy_paid' = 'buy_advance') {
   const q = Math.max(0, qty);
   const up = unitPriceFor(c, q);
   const goods = q * up.unitPriceRoute;
   const fee = (goods * c.feePct) / 100;
-  const t = computeTotals(c.pricing, { type: 'buy_advance', weightKg: q * c.unitWeight, goodsForeign: goods + fee });
+  const t = computeTotals(c.pricing, { type, weightKg: q * c.unitWeight, goodsForeign: goods + fee });
   const supplierDa = Math.round(goods * c.pricing.rateDa);
-  const feeDa = t.goodsDa - supplierDa;
+  const feeDa = type === 'buy_paid' ? 0 : t.goodsDa - supplierDa;
   return { qty: q, ...up, goods, fee, supplierDa, feeDa, t, perUnit: q ? Math.round(t.total / q) : 0, perUnitNoService: q ? Math.round((t.total - t.serviceFee) / q) : 0 };
 }
 
@@ -151,4 +152,9 @@ export function publicSupplierFacts(info: Record<string, string> | null | undefi
     if (k === 'Délai moyen') v = v.replace(/Délai de Livraison en Pleine Saison:\s*/i, '').replace(/,\s*Délai de Livraison hors Saison.*$/i, '');
     return [k === 'Note' ? 'Note des acheteurs' : k, v] as [string, string];
   });
+}
+
+export function platformOfUrl(url: string | null | undefined) {
+  const h = (() => { try { return new URL(String(url)).hostname; } catch { return ''; } })();
+  return h.includes('1688') ? '1688' : h.includes('aliexpress') ? 'aliexpress' : h.includes('alibaba') ? 'alibaba' : h.includes('made-in-china') ? 'made-in-china' : 'autre';
 }
