@@ -81,7 +81,8 @@
     var byQty = {};
     cp.forEach(function (x) { var m = num(x.beginAmount) || 1, p = num(x.price); if (p && !byQty[m]) { byQty[m] = 1; tiers.push({ min: m, price: p }); } });
     if (tiers.length < 2) tiers = [];
-    var prices = cp.map(function (x) { return num(x.price); }).filter(Boolean);
+    var mp = (f('mainPrice').priceModel || {}).currentPrices || [];
+    var prices = cp.concat(mp).map(function (x) { return num(x.price); }).filter(Boolean);
     var price = minP || (prices.length ? Math.min.apply(null, prices) : undefined);
     var hi = Math.max.apply(null, [maxP || 0].concat(prices));
     var priceMax = hi && hi !== price ? hi : undefined;
