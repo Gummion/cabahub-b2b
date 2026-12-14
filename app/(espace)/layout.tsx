@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function EspaceLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
-  if (user.must_change_password) redirect('/premiere-connexion');
+  if (user.must_change_password && !user.__viewAs) redirect('/premiere-connexion');
   const missing = await missingFields(user as never);
   return (
     <AppShell user={user}>

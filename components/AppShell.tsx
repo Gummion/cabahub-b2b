@@ -35,6 +35,7 @@ export async function AppShell({ user, children }: { user: Row; children: React.
       { href: '/admin/commandes', label: 'Commandes', badge: b.commandes },
       { href: '/admin/voyages', label: 'Voyages', badge: b.voyages },
       { href: '/admin/utilisateurs', label: 'Utilisateurs', badge: b.users },
+      { href: '/admin/voir-en-tant', label: 'Voir en tant que' },
       { href: '/admin/prix', label: 'Grille de prix', badge: b.destinations },
       { href: '/admin/devises', label: 'Taux des devises' },
       { href: '/admin/demandes-prix', label: 'Demandes de prix', badge: b.prix },

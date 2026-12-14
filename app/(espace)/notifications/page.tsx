@@ -10,7 +10,7 @@ export const metadata = { title: 'Notifications' };
 async function markAll() {
   'use server';
   const u = await requireUser();
-  await qp('UPDATE notifications SET read = true WHERE user_id = $1', [u.id]);
+  if (!u.__viewAs) await qp('UPDATE notifications SET read = true WHERE user_id = $1', [u.id]);
   revalidatePath('/notifications');
 }
 

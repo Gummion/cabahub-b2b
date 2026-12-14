@@ -1,48 +1,94 @@
 import Link from 'next/link';
 import { PublicFooter, PublicHeader } from '@/components/brand';
+import { DeparturesBoard } from '@/components/DeparturesBoard';
 import { TripCard } from '@/components/TripCard';
 import { getUser } from '@/lib/auth';
 import { activeRoutes, publicTrips } from '@/lib/queries';
 import { n } from '@/lib/format';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Voyages' };
+export const metadata = { title: 'Coin aéroport : prochains départs' };
 
 export default async function Voyages({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const sp = await searchParams;
   const routeId = sp.trajet ? Number(sp.trajet) : undefined;
-  const [user, routes, trips] = await Promise.all([getUser(), activeRoutes(), publicTrips(routeId)]);
+  const [user, routes, all] = await Promise.all([getUser(), activeRoutes(), publicTrips(routeId)]);
+  const q = (sp.q ?? '').trim().toLowerCase();
+  const service = sp.service;
+  const trips = all.filter(
+    (t) =>
+      (!q || `${t.origin_city} ${t.dest_city} ${t.origin_country ?? ''}`.toLowerCase().includes(q)) &&
+      (service !== 'transport' || t.accepts_transport) &&
+      (service !== 'achat' || t.accepts_buy),
+  );
   const rateByRoute = Object.fromEntries(routes.map((r) => [r.id, r.client_rate_da]));
   const current = routes.find((r) => r.id === routeId);
+  const qs = (extra: Record<string, string | undefined>) => {
+    const u = new URLSearchParams();
+    const merged = { trajet: sp.trajet, service: sp.service, q: sp.q, ...extra };
+    for (const [k, v] of Object.entries(merged)) if (v) u.set(k, v);
+    const s = u.toString();
+    return `/voyages${s ? `?${s}` : ''}`;
+  };
   return (
-    <>
+    <div className="bg-[#f3f5f7]">
       <PublicHeader loggedIn={!!user} />
-      <main className="mx-auto max-w-6xl px-4 py-10">
-        <h1 className="h1">Voyages à venir</h1>
-        <p className="muted mt-1">Réservez des kilos sur un voyage, ou publiez une commande ouverte si aucun voyage ne vous convient.</p>
-        <div className="mt-6 flex flex-wrap gap-2">
-          <Link href="/voyages" className={!routeId ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'}>Tous les trajets</Link>
-          {routes.map((r) => (
-            <Link key={r.id} href={`/voyages?trajet=${r.id}`} className={routeId === r.id ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'}>
-              {r.origin_city} → {r.dest_city} · {n(r.client_rate_da)} DA/kg
-            </Link>
-          ))}
+      <section className="bg-board text-white">
+        <div className="mx-auto max-w-7xl px-4 py-8 sm:py-10">
+          <span className="flap text-xs text-signal">Coin aéroport</span>
+          <h1 className="h-display mt-2 text-3xl sm:text-5xl">Prochains départs des micro-importateurs</h1>
+          <p className="mt-3 max-w-2xl text-white/70">
+            Chaque voyage est publié par un importateur vérifié. Réservez des kilos pour vos colis (<b className="text-white">transport seul</b>), ou faites-lui
+            acheter sur place (<b className="text-white">achat + transport</b>).
+          </p>
         </div>
+      </section>
+      <main className="mx-auto max-w-7xl px-3 py-6 sm:px-4">
+        <div className="flex flex-col gap-3 rounded-2xl bg-white p-3 ring-1 ring-slate-200/80 sm:p-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-bold uppercase tracking-wider text-ink-soft">Service</span>
+            {[
+              [undefined, 'Tous'],
+              ['transport', '📦 Transport seul'],
+              ['achat', '🛒 Achat + transport'],
+            ].map(([v, l]) => (
+              <Link key={l} href={qs({ service: v })} className={(service ?? undefined) === v ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'}>{l}</Link>
+            ))}
+          </div>
+          <div className="-mx-1 flex gap-2 overflow-x-auto px-1 [scrollbar-width:none]">
+            <span className="shrink-0 self-center text-xs font-bold uppercase tracking-wider text-ink-soft">Trajet</span>
+            <Link href={qs({ trajet: '' })} className={!routeId ? 'btn-primary btn-sm shrink-0' : 'btn-secondary btn-sm shrink-0'}>Tous</Link>
+            {routes.map((r) => (
+              <Link key={r.id} href={qs({ trajet: String(r.id) })} className={`${routeId === r.id ? 'btn-primary' : 'btn-secondary'} btn-sm shrink-0`}>
+                {r.origin_city} → {r.dest_city} · {n(r.client_rate_da)} DA/kg
+              </Link>
+            ))}
+          </div>
+          {q && <p className="text-sm text-ink-soft">Recherche « {sp.q} » · <Link href={qs({ q: '' })} className="link">effacer</Link></p>}
+        </div>
+
+        <div className="mt-4">
+          <DeparturesBoard trips={trips} rateByRoute={rateByRoute} limit={60} />
+        </div>
+
         {trips.length === 0 ? (
-          <div className="card mt-8 p-10 text-center">
-            <div className="font-semibold">Aucun voyage publié {current ? `sur ${current.origin_city} → ${current.dest_city}` : ''} pour le moment</div>
+          <div className="card mt-6 p-8 text-center">
+            <div className="font-semibold">Aucun départ {current ? `sur ${current.origin_city} → ${current.dest_city}` : ''} pour le moment</div>
             <p className="muted mt-2">Publiez une commande ouverte : les importateurs qui font ce trajet la verront et pourront l’accepter au prix de la grille.</p>
             <Link href={`/client/commandes/nouvelle${routeId ? `?trajet=${routeId}` : ''}`} className="btn-primary mt-5">Publier une commande ouverte</Link>
           </div>
         ) : (
-          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {trips.map((t) => (
-              <TripCard key={t.id} t={t} clientRate={rateByRoute[t.route_id]} href={`/voyages/${t.id}`} />
-            ))}
-          </div>
+          <>
+            <h2 className="h-display mt-8 text-2xl">Détail des voyages</h2>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {trips.map((t) => (
+                <TripCard key={t.id} t={t} clientRate={rateByRoute[t.route_id]} href={`/voyages/${t.id}`} />
+              ))}
+            </div>
+          </>
         )}
       </main>
       <PublicFooter />
-    </>
+    </div>
   );
 }

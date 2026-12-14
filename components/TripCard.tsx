@@ -34,8 +34,8 @@ export function TripCard({ t, clientRate, href }: { t: Row; clientRate?: number;
         </div>
       </div>
       <div className="mt-4 flex flex-wrap gap-1.5">
-        {t.accepts_transport && <Badge tone="blue">Transport</Badge>}
-        {t.accepts_buy && <Badge tone="violet">Achat pour vous</Badge>}
+        {t.accepts_transport && <Badge tone="blue">📦 Transport seul</Badge>}
+        {t.accepts_buy && <Badge tone="amber">🛒 Achat + transport</Badge>}
         {t.importer_verified && <Badge tone="green">Importateur vérifié</Badge>}
         {t.importer_rating && <Badge tone="amber">★ {t.importer_rating}</Badge>}
       </div>

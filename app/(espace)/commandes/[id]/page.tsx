@@ -45,7 +45,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       ? qp(`SELECT t.*, u.company FROM trips t JOIN users u ON u.id = t.importer_id WHERE t.route_id = $1 AND t.status IN ('published','full') ${admin ? '' : 'AND t.importer_id = $2'} ORDER BY t.depart_date`, admin ? [o.route_id] : [o.route_id, u.id])
       : Promise.resolve([]),
   ]);
-  await qp('UPDATE messages SET read_at = now() WHERE order_id = $1 AND sender_id <> $2 AND read_at IS NULL', [o.id, u.id]);
+  if (!u.__viewAs) await qp('UPDATE messages SET read_at = now() WHERE order_id = $1 AND sender_id <> $2 AND read_at IS NULL', [o.id, u.id]);
   const t = orderTotals(o);
   const nxt = nextStatus(o);
   const isBuy = o.type !== 'transport';

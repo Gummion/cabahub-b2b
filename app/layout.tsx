@@ -1,9 +1,13 @@
 import type { Metadata, Viewport } from 'next';
 import '@fontsource-variable/inter';
+import '@fontsource-variable/archivo/wdth.css';
+import '@fontsource-variable/jetbrains-mono';
 import './globals.css';
 import { FileCompressor } from '@/components/FileCompressor';
 import { MetaPixel } from '@/components/MetaPixel';
 import { getMetaConfig } from '@/lib/meta';
+import { ViewAsBanner } from '@/components/ViewAsBanner';
+import { cookies } from 'next/headers';
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://www.cabahub2b.com'),
@@ -22,12 +26,14 @@ export const viewport: Viewport = { themeColor: '#1463f3', width: 'device-width'
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const meta = await getMetaConfig();
+  const viewing = !!(await cookies()).get('cabahub_viewas');
   return (
     <html lang="fr">
       <body>
+        {viewing && <ViewAsBanner />}
         {children}
         <FileCompressor />
-        {meta.pixelId && <MetaPixel pixelId={meta.pixelId} />}
+        {meta.pixelId && !viewing && <MetaPixel pixelId={meta.pixelId} />}
       </body>
     </html>
   );

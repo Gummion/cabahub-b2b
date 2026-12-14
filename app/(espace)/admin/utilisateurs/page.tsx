@@ -47,7 +47,7 @@ export default async function Users({ searchParams }: { searchParams: Promise<Re
               <tbody>
                 {users.map((u) => (
                   <tr key={u.id}>
-                    <td><Link href={`/admin/utilisateurs/${u.id}`} className="link">{u.company}</Link><div className="text-xs text-ink-soft">CB-{String(u.id).padStart(3, '0')} · {d(u.created_at)}</div></td>
+                    <td><Link href={`/admin/utilisateurs/${u.id}`} className="link">{u.company}</Link><div className="text-xs text-ink-soft">CB-{String(u.id).padStart(3, '0')} · {d(u.created_at)} · <a href={`/voir-en-tant/commencer?u=${u.id}`} className="link">voir en tant que</a></div></td>
                     <td>{ROLE[u.role]}</td>
                     <td className="text-xs">{u.phone}<div>{u.email}</div></td>
                     <td>{u.orders}</td>

@@ -28,9 +28,9 @@ export function GuestOrderForm({
 }) {
   const started = useRef(false);
   const types = [
-    acceptsTransport && ['transport', 'Transporter mes colis', 'J’ai déjà la marchandise'],
-    acceptsBuy && buyLeft > 0 && ['buy_advance', 'Acheter pour moi', `L’importateur achète sur place (jusqu’à ${Math.floor(buyLeft)} ${currency})`],
-    acceptsBuy && ['buy_paid', 'Récupérer un achat payé', 'J’ai déjà payé le fournisseur'],
+    acceptsTransport && ['transport', '📦 Transport seul', 'J’ai déjà la marchandise : vous la ramenez au kilo'],
+    acceptsBuy && buyLeft > 0 && ['buy_advance', '🛒 Achat + transport', `L’importateur achète pour moi sur place (jusqu’à ${Math.floor(buyLeft)} ${currency})`],
+    acceptsBuy && ['buy_paid', '📦 Transport d’un achat déjà payé', 'J’ai payé le fournisseur : l’importateur récupère et ramène'],
   ].filter(Boolean) as string[][];
   const [type, setType] = useState(types[0]?.[0] ?? 'transport');
   const [weight, setWeight] = useState(5);

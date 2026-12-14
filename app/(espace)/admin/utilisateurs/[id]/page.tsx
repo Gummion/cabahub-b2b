@@ -39,6 +39,7 @@ export default async function UserDetail({ params, searchParams }: { params: Pro
           <>
             {u.verified ? <Badge tone="green">Vérifié</Badge> : <Badge tone="amber">Non vérifié</Badge>}
             {u.status !== 'active' && <Badge tone="red">{u.status}</Badge>}
+            <a href={`/voir-en-tant/commencer?u=${u.id}`} className="btn-secondary btn-sm">👁 Voir en tant que</a>
             {u.role === 'importer' && <a href={`/api/pdf/solde/${u.id}`} target="_blank" className="btn-secondary btn-sm">Relevé du solde</a>}
           </>
         }

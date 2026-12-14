@@ -8,16 +8,18 @@
     "start": "next start"
   },
   "dependencies": {
+    "@fontsource-variable/archivo": "^5.3.1",
     "@fontsource-variable/inter": "^5.3.2",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "@neondatabase/serverless": "^1.0.0",
     "bcryptjs": "^3.0.2",
     "jose": "^6.0.11",
     "next": "15.5.29",
     "pdf-lib": "^1.17.1",
+    "pg": "^8.23.1",
     "qrcode": "^1.5.4",
     "react": "19.1.10",
-    "react-dom": "19.1.10",
-    "pg": "^8.23.1"
+    "react-dom": "19.1.10"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.3",
