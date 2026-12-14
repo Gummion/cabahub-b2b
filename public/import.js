@@ -276,7 +276,20 @@
       if (mq) { moq = num(mq[1]); unit = mq[2]; }
     }
     if (!price && prod.offers) { var o = [].concat(prod.offers)[0]; price = num(o.lowPrice || o.price); priceMax = num(o.highPrice); cur = o.priceCurrency || cur; }
-    var specs = dlPairs(q('.product-attrs-list') || d, 'dt.product-attrs-label');
+    // Caractéristiques : « Attributs du produit » (dt/dd), « Détails du produit » (tableau « Libellé: valeur ») et « Info de Base » (div).
+    var specs = [], seenK = {};
+    var addSpec = function (k, v) { k = (k || '').replace(/[:：]\s*$/, '').trim(); v = (v || '').trim(); var key = k.toLowerCase(); if (k && v && k.length < 70 && v.length < 300 && !seenK[key]) { seenK[key] = 1; specs.push([k, v]); } };
+    dlPairs(d, 'dt.product-attrs-label').forEach(function (kv) { addSpec(kv[0], kv[1]); });
+    qa('tr').forEach(function (tr) { if (tr.closest('.detail-desc')) return; var c = tr.children; if (c.length === 2 && /[:：]\s*$/.test(txt(c[0]))) addSpec(txt(c[0]), txt(c[1])); });
+    qa('.basic-info-list .bsc-item, .basic-info-list > div').forEach(function (it) { addSpec(txt(q('.bac-item-label', it)), txt(q('.bac-item-value', it))); });
+    // Description complète du fournisseur (texte, tableaux en lignes « a | b | c »).
+    var descEl = q('.detail-desc') || q('.J-rich-text') || q('#product-description');
+    var fullDesc = '';
+    if (descEl) {
+      fullDesc = (descEl.innerText || '').replace(/^\s*Description de Produit\s*|^\s*Product Description\s*/i, '')
+        .replace(/[ \t]*\n\t\n[ \t]*/g, ' | ').replace(/\t/g, ' | ').replace(/( \| ){2,}/g, ' | ').replace(/\n \| /g, '\n')
+        .replace(/[\u200b-\u200f\u202a-\u202e]/g, '').replace(/\n{3,}/g, '\n\n').trim();
+    }
     // Profil fournisseur : Type d'entreprise, adresse, paiement, incoterms, délai, port, produits, marchés…
     var prof = micProfile(d);
     var pick = function (re) { for (var k in prof) if (re.test(k)) return prof[k]; return undefined; };
@@ -303,11 +316,12 @@
     var years = num((txt(q('.member-years', ci)) || '').replace(/[^\d]/g, '')) || (since ? Math.max(1, new Date().getFullYear() - Number(since)) : undefined);
     var tags = (head.match(/(Fournisseur Audité|Importateurs et exportateurs|Choix des acheteurs très fidèles|Livraison Rapide|MOQ bas|Fabricant|Usine)/g) || []);
     badges = badges.concat(tags);
-    if (!city && tipCity) city = tipCity.replace(/,\s*Chine$|,\s*China$/i, '');
+    var cityFromTip = false;
+    if (!city && tipCity) { city = tipCity.replace(/,\s*Chine$|,\s*China$/i, ''); cityFromTip = true; }
     var tx = (citxt.match(/Transactions?\s*:\s*([^\s]+(?:\s?\+)?)/i) || [])[1];
     return {
       title: txt(h1) || htmlDecode(prod.name || ''),
-      description: highlights || htmlDecode(prod.description || '').slice(0, 1200),
+      description: [highlights, fullDesc].filter(Boolean).join('\n\n').slice(0, 8000) || '',
       category: crumbs.length >= 2 ? crumbs[crumbs.length - 2] : undefined,
       price: price, priceMax: priceMax !== price ? priceMax : undefined, currency: cur,
       tiers: tiers, moq: moq, unit: unit,
@@ -430,6 +444,7 @@
       if (!html) return data;
       var doc = new DOMParser().parseFromString(html, 'text/html');
       var extra = micSupplier(micProfile(doc));
+      if (extra.address && !data.supplier.address) { data.supplier.city = extra.city || data.supplier.city; data.shipFrom = data.supplier.city; }
       for (var k in extra) if (extra[k] && !data.supplier[k]) data.supplier[k] = extra[k];
       if (!data.shipFrom && data.supplier.city) data.shipFrom = data.supplier.city;
       if (!data.leadTimeText && data.supplier.leadTime) data.leadTimeText = data.supplier.leadTime;

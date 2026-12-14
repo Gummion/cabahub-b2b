@@ -219,7 +219,7 @@ export function fromBookmarklet(raw: string): ImportData | null {
       url: d.url,
       platform: d.platform,
       title: s(d.title) || undefined,
-      description: s(d.description).length ? String(d.description).trim().slice(0, 2000) : undefined,
+      description: s(d.description).length ? String(d.description).trim().slice(0, 8000) : undefined,
       category: s(d.category) || undefined,
       images: d.images,
       video: /^https?:\/\//.test(d.video ?? '') ? d.video : undefined,
