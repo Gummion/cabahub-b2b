@@ -10,7 +10,7 @@
 
   /* ---------- utilitaires ---------- */
   var d = document, L = location;
-  function txt(e) { return e ? (e.innerText || e.textContent || '').replace(/\s+/g, ' ').trim() : ''; }
+  function txt(e) { return e ? (e.innerText || e.textContent || '').replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/\s+/g, ' ').replace(/\s+([,.;])/g, '$1').trim() : ''; }
   function q(s, root) { try { return (root || d).querySelector(s); } catch (e) { return null; } }
   function qa(s, root) { try { return Array.prototype.slice.call((root || d).querySelectorAll(s)); } catch (e) { return []; } }
   function meta(n) { var e = q('meta[property="' + n + '"],meta[name="' + n + '"]'); return e ? (e.content || '').trim() : ''; }
