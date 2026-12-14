@@ -117,7 +117,7 @@ export function parseText(T: string): ImportData {
 
 /** Fusionne et nettoie ce que renvoient le bouton, le lien ou le texte collé. */
 export function cleanImport(d: ImportData): ImportData {
-  const title = (d.title ?? '').replace(/\s*[-|]\s*(Made-in-China\.com|Made-in-china\.com|Alibaba\.com|1688\.com|1688|AliExpress|阿里巴巴).*$/i, '').trim();
+  const title = (d.title ?? '').replace(/^\s*(\[[^\]]{1,30}\]|【[^】]{1,30}】)\s*/g, '').replace(/\s*[-|]\s*(Made-in-China\.com|Made-in-china\.com|Alibaba\.com|1688\.com|1688|AliExpress|阿里巴巴).*$/i, '').trim();
   const tiers = (d.tiers ?? []).filter((t) => toNum(t.min) && toNum(t.price)).map((t) => ({ min: toNum(t.min)!, price: toNum(t.price)! })).sort((a, b) => a.min - b.min);
   return {
     ...d,
