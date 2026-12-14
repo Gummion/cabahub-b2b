@@ -34,7 +34,7 @@ export const ORDER_TYPES: Record<string, string> = {
 export const ORDER_STATUS: Record<string, { label: string; tone: string }> = {
   open: { label: 'En attente d’un importateur', tone: 'amber' },
   accepted: { label: 'Acceptée', tone: 'blue' },
-  goods_paid: { label: 'Paiement marchandise confirmé', tone: 'blue' },
+  goods_paid: { label: 'Acompte confirmé', tone: 'blue' },
   purchased: { label: 'Achetée / récupérée', tone: 'blue' },
   weighed: { label: 'Pesée et emballée', tone: 'blue' },
   in_transit: { label: 'En route', tone: 'violet' },

@@ -292,7 +292,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
         {related.length > 0 && (
           <section className="mt-12">
             <h2 className="h2">Vous aimerez aussi</h2>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{related.map((r) => <ProductCard key={r.slug} p={r} />)}</div>
+            <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">{related.map((r) => <ProductCard key={r.slug} p={r} />)}</div>
           </section>
         )}
       </main>

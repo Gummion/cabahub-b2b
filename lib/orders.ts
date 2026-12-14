@@ -75,7 +75,8 @@ export async function recalc(orderId: number) {
   if (goods && goods.status !== 'confirmed') {
     await qp('UPDATE payments SET amount_da = $1, updated_at = now() WHERE id = $2', [t.goodsPayment, goods.id]);
   }
-  const goodsPaid = goods && goods.status === 'confirmed' ? Number(goods.amount_da) : 0;
+  // Le solde déduit l’acompte prévu (ou réellement confirmé) : il ne vaut jamais le total d’un achat avec acompte.
+  const goodsPaid = goods ? (goods.status === 'confirmed' ? Number(goods.amount_da) : t.goodsPayment) : 0;
   const final = pays.find((p) => p.kind === 'final');
   if (final && final.status !== 'confirmed') {
     await qp('UPDATE payments SET amount_da = $1, updated_at = now() WHERE id = $2', [t.total - goodsPaid, final.id]);

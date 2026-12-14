@@ -64,7 +64,7 @@ export function ProductOrderForm({
       <input type="hidden" name="qty" value={qty} />
       <input type="hidden" name="mode" value={mode} />
       <div role="radiogroup" aria-label="Mode d’achat" className="grid gap-2">
-        <span className="flex items-baseline justify-between gap-2"><span className="label m-0">Qui paie le fournisseur ?</span><a href="/comment-acheter" target="_blank" className="text-xs font-semibold text-brand-700 underline">Comparer les deux façons</a></span>
+        <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5"><span className="label m-0">Qui paie le fournisseur ?</span><a href="/comment-acheter" target="_blank" className="text-xs font-semibold text-brand-700 underline">Comparer les deux façons</a></span>
         {[
           ['cabahub', 'CabaHub achète pour moi', `Le plus simple. CabaHub vous appelle sur WhatsApp, vous versez ${calc.pricing.advancePct ?? 70} % en dinars à l’importateur, il achète, contrôle et ramène. Vous payez le solde à la livraison.`],
           ['self', 'J’achète moi-même depuis l’Algérie', 'Vous négociez et payez le fournisseur vous-même (carte internationale, virement). CabaHub vous donne le contact, un message prêt à envoyer et l’adresse de livraison en Chine, et vous aide si besoin. Vous ne payez à CabaHub que le transport et le service.'],
@@ -188,7 +188,7 @@ export function ProductOrderForm({
         <label className="block sm:col-span-2"><span className="label">Précision (facultatif)</span><input name="notes" maxLength={300} className="input" placeholder="Étiquette en arabe, conditionnement particulier…" /></label>
       </div>
       <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" name="cgu" required className="mt-1" />
+        <input type="checkbox" name="cgu" required className="mt-0.5 h-5 w-5 shrink-0 accent-brand-600" />
         <span>{self ? 'J’ai compris que je paie moi-même le fournisseur et que CabaHub ramène la marchandise.' : 'J’ai compris le prix et le paiement en 2 fois.'} J’accepte les conditions de CabaHub, qui m’appelle sur WhatsApp pour confirmer.</span>
       </label>
       <button className="btn-primary w-full py-4 text-base">Commander · {fmt(q.t.total)}</button>

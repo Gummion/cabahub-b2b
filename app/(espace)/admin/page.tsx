@@ -55,7 +55,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
       {stale.length > 0 && (
         <div className="mb-6"><Alert tone="amber">Taux à mettre à jour : {stale.map((r) => r.code).join(', ')} (pas modifié depuis plus de {s.rate_alert_hours} h).</Alert></div>
       )}
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Stat label="Commandes du jour" value={c.cmd_jour} href="/admin/commandes" />
         <Stat label="Commandes en cours" value={c.cmd_cours} href="/admin/commandes" />
         <Stat label="Commissions CabaHub (remises)" value={da(c.commissions)} hint={`${da(c.encaisse)} déjà réglés`} href="/admin/soldes" />

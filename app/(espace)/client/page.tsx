@@ -32,7 +32,7 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
         action={<Link href="/client/commandes/nouvelle" className="btn-primary">Nouvelle commande</Link>}
       />
       <Flash sp={sp} />
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Stat label="Commandes en cours" value={s.active} href="/client/commandes" />
         <Stat label="Accords à donner" value={s.approvals} hint="Poids ou prix modifiés" />
         <Stat label="Paiements à faire" value={s.to_pay} />

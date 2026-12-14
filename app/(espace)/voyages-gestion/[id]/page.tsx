@@ -72,7 +72,7 @@ export default async function ManageTrip({ params, searchParams }: { params: Pro
           </Section>
         </div>
       )}
-      <div className="mb-6 grid gap-4 sm:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
         <div className="card p-4"><div className="muted">Kilos réservés</div><div className="text-xl font-bold">{kg(t.reserved_kg)} / {kg(t.capacity_kg)}</div></div>
         <div className="card p-4"><div className="muted">À encaisser</div><div className="text-xl font-bold">{da(sum('total_client_da'))}</div></div>
         <div className="card p-4"><div className="muted">Vos gains nets</div><div className="text-xl font-bold text-emerald-700">{da(sum('importer_earn_da'))}</div></div>

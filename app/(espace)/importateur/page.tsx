@@ -40,7 +40,7 @@ export default async function ImporterHome({ searchParams }: { searchParams: Pro
       {bal.overdue > 0 && (
         <div className="mb-4"><Alert tone="red">Votre solde CabaHub de {da(bal.overdue)} est en retard. Vous ne pouvez plus publier de voyage ni accepter de commande tant qu’il n’est pas réglé. <Link href="/importateur/solde" className="underline">Régler</Link></Alert></div>
       )}
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Stat label="Commandes à accepter" value={st.to_accept} href="/importateur/commandes" />
         <Stat label="Commandes ouvertes sur vos trajets" value={st.open_on_routes} href="/importateur/commandes-ouvertes" />
         <Stat label="Gains nets (commandes remises)" value={da(st.earned)} />

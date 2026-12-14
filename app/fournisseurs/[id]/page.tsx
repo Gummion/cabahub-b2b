@@ -53,7 +53,7 @@ export default async function SupplierStore({ params }: { params: Promise<{ id: 
             {products.length === 0 ? (
               <div className="card mt-4 p-8 text-center muted">Pas de produit en ce moment. <Link href="/demander" className="link">Demandez-nous un produit</Link>.</div>
             ) : (
-              <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{products.map((c) => <ProductCard key={c.slug} p={c} />)}</div>
+              <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">{products.map((c) => <ProductCard key={c.slug} p={c} />)}</div>
             )}
           </div>
           <aside className="space-y-4">

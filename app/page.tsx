@@ -30,21 +30,21 @@ export default async function Home() {
                 CabaHub vous met en relation avec des micro-importateurs vérifiés qui voyagent. Transport de vos colis ou
                 achat pour vous, avec un prix fixe affiché avant de commander et un suivi à chaque étape.
               </p>
-              <div className="mt-8 flex flex-wrap gap-3">
-                <Link href="#produits" className="btn-primary px-6 py-3 text-base">
+              <div className="mt-8 grid grid-cols-2 gap-3 sm:flex sm:flex-wrap">
+                <Link href="#produits" className="btn-primary px-3 py-3 text-[15px] sm:px-6 sm:text-base">
                   Voir les produits
                 </Link>
-                <Link href="#voyages" className="btn-secondary px-6 py-3 text-base">
+                <Link href="#voyages" className="btn-secondary px-3 py-3 text-[15px] sm:px-6 sm:text-base">
                   Prochains voyages
                 </Link>
-                <Link href="/inscription?role=importer" className="btn-secondary px-6 py-3 text-base">
+                <Link href="/inscription?role=importer" className="btn-ghost col-span-2 px-6 py-3 text-base underline sm:no-underline">
                   Je voyage, je deviens importateur
                 </Link>
               </div>
-              <div className="mt-8 grid max-w-lg grid-cols-3 gap-4 text-sm">
-                <div><div className="text-xl font-bold">Prix fixes</div><div className="text-ink-soft">même trajet, même prix</div></div>
-                <div><div className="text-xl font-bold">Vérifiés</div><div className="text-ink-soft">identité contrôlée</div></div>
-                <div><div className="text-xl font-bold">Suivi</div><div className="text-ink-soft">preuve à chaque étape</div></div>
+              <div className="mt-8 grid max-w-lg grid-cols-3 gap-3 text-sm sm:gap-4">
+                <div><div className="text-lg font-bold sm:text-xl">Prix fixes</div><div className="text-ink-soft">même trajet, même prix</div></div>
+                <div><div className="text-lg font-bold sm:text-xl">Vérifiés</div><div className="text-ink-soft">identité contrôlée</div></div>
+                <div><div className="text-lg font-bold sm:text-xl">Suivi</div><div className="text-ink-soft">preuve à chaque étape</div></div>
               </div>
             </div>
             <div className="relative mx-auto hidden w-full max-w-[240px] lg:block">
@@ -75,7 +75,7 @@ export default async function Home() {
                 Les premiers produits arrivent. Vous avez vu un produit en Chine ? <Link href="/demander" className="link">Envoyez-nous le lien</Link> : nous vérifions le fournisseur et vous donnons le prix livré.
               </div>
             ) : (
-              <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
                 {products.slice(0, 8).map((c) => <ProductCard key={c.slug} p={c} />)}
               </div>
             )}

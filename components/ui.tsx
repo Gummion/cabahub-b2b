@@ -37,9 +37,9 @@ export function PageHeader({ title, subtitle, action }: { title: string; subtitl
 
 export function Stat({ label, value, hint, href }: { label: string; value: React.ReactNode; hint?: string; href?: string }) {
   const inner = (
-    <div className="card p-5 transition hover:ring-brand-200">
-      <div className="muted">{label}</div>
-      <div className="mt-1 text-2xl font-bold tracking-tight">{value}</div>
+    <div className="card h-full p-4 transition hover:ring-brand-200 sm:p-5">
+      <div className="text-xs text-ink-soft sm:text-sm">{label}</div>
+      <div className="mt-1 text-xl font-bold tracking-tight sm:text-2xl">{value}</div>
       {hint && <div className="mt-1 text-xs text-ink-soft">{hint}</div>}
     </div>
   );
@@ -69,7 +69,7 @@ export function Alert({ tone = 'blue', children }: { tone?: 'blue' | 'amber' | '
 
 export function Section({ title, children, action }: { title: string; children: React.ReactNode; action?: React.ReactNode }) {
   return (
-    <section className="card p-5 sm:p-6">
+    <section className="card p-4 sm:p-6">
       <div className="mb-4 flex items-center justify-between gap-3">
         <h2 className="h2">{title}</h2>
         {action}

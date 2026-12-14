@@ -10,7 +10,7 @@ export function PublicHeader({ loggedIn }: { loggedIn: boolean }) {
     <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-white/85 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
         <Link href="/" className="flex items-center gap-2">
-          <Logo className="h-11" />
+          <Logo className="h-9 sm:h-11" />
           <span className="rounded-md bg-ink px-1.5 py-0.5 text-[10px] font-bold tracking-wider text-white">B2B</span>
         </Link>
         <nav className="flex items-center gap-1 sm:gap-2">
@@ -27,6 +27,16 @@ export function PublicHeader({ loggedIn }: { loggedIn: boolean }) {
           )}
         </nav>
       </div>
+      <nav aria-label="Navigation" className="flex gap-1 overflow-x-auto border-t border-slate-200/70 px-3 py-1.5 text-sm font-semibold sm:hidden [scrollbar-width:none]">
+        {[
+          ['/produits', 'Produits'],
+          ['/voyages', 'Voyages'],
+          ['/comment-acheter', 'Comment acheter'],
+          ['/demander', 'Envoyer un lien'],
+        ].map(([h, l]) => (
+          <Link key={h} href={h} className="shrink-0 rounded-lg px-3 py-2 text-ink-soft active:bg-slate-100">{l}</Link>
+        ))}
+      </nav>
     </header>
   );
 }
@@ -39,7 +49,7 @@ export function PublicFooter() {
           <Logo className="h-7" />
           <span>Transport au kilo et achats à l’étranger, à prix fixes.</span>
         </div>
-        <div className="flex gap-4">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-3 sm:flex sm:flex-wrap sm:justify-end sm:gap-x-4">
           <Link href="/voyages" className="hover:text-ink">Voyages</Link>
           <Link href="/produits" className="hover:text-ink">Produits</Link>
           <Link href="/comment-acheter" className="hover:text-ink">Comment acheter</Link>

@@ -53,7 +53,18 @@ export function BuyModes({ advancePct = 70, compact = false }: { advancePct?: nu
           </div>
         ))}
       </div>
-      <div className="overflow-x-auto rounded-2xl ring-1 ring-slate-200">
+      <div className="space-y-2 sm:hidden">
+        {rows.map(([q, a, b]) => (
+          <div key={q} className="rounded-xl bg-white p-3 text-sm ring-1 ring-slate-200">
+            <div className="font-semibold">{q}</div>
+            <div className="mt-1.5 grid grid-cols-2 gap-2">
+              <div className="rounded-lg bg-brand-50 p-2"><div className="text-[10px] font-bold uppercase tracking-wide text-brand-700">CabaHub achète</div><div className="mt-0.5">{a}</div></div>
+              <div className="rounded-lg bg-slate-50 p-2"><div className="text-[10px] font-bold uppercase tracking-wide text-ink-soft">J’achète moi-même</div><div className="mt-0.5">{b}</div></div>
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="hidden overflow-x-auto rounded-2xl ring-1 ring-slate-200 sm:block">
         <table className="w-full min-w-[560px] bg-white text-sm">
           <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-ink-soft">
             <tr><th className="px-4 py-2"></th><th className="px-4 py-2">CabaHub achète pour moi</th><th className="px-4 py-2">J’achète moi-même</th></tr>

@@ -111,7 +111,7 @@ export default async function Catalog({ searchParams }: { searchParams: Promise<
             <Link href="/demander" className="btn-primary mt-4">Envoyer un lien</Link>
           </div>
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{cards.map((c) => <ProductCard key={c.slug} p={c} />)}</div>
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">{cards.map((c) => <ProductCard key={c.slug} p={c} />)}</div>
         )}
 
         <section className="mt-12 grid gap-4 rounded-3xl bg-white p-6 ring-1 ring-slate-200 sm:grid-cols-3 sm:p-8">

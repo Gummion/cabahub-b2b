@@ -150,6 +150,30 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
         </div>
       )}
 
+      {/* Téléphone : l’essentiel en haut (prochain paiement, total, accès rapides), le détail reste plus bas. */}
+      {(() => {
+        const next = payments.find((p) => p.status === 'due' || p.status === 'disputed');
+        const label = next ? (next.kind === 'goods' ? (o.advance_pct != null ? `Acompte de ${Number(o.advance_pct)} %` : 'Paiement avant achat') : o.advance_pct != null ? `Solde de ${100 - Number(o.advance_pct)} %` : 'Paiement à la remise') : null;
+        return (
+          <div className="mb-4 grid grid-cols-2 gap-2 lg:hidden">
+            <div className="col-span-2 rounded-2xl bg-white p-4 ring-1 ring-slate-200">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-xs font-semibold uppercase tracking-wide text-ink-soft">Total</span>
+                <span className="text-xl font-extrabold text-brand-700">{da(t.total)}</span>
+              </div>
+              {next && (isClient || admin) && (
+                <div className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-amber-50 p-3 text-sm ring-1 ring-amber-200">
+                  <span><b>À faire :</b> {label}{next.kind === 'final' ? ' à la remise' : ''}</span>
+                  <b className="shrink-0">{da(next.amount_da)}</b>
+                </div>
+              )}
+            </div>
+            {payments.length > 0 && <a href="#paiements" className="btn-secondary">💳 Paiements</a>}
+            <a href="#messages" className="btn-secondary">💬 Messages</a>
+          </div>
+        );
+      })()}
+
       <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
         <div className="space-y-6">
           {u.role === 'importer' && o.status === 'open' && (!o.importer_id || isImporter) && (
@@ -406,7 +430,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                 Échangez ici sur les articles, le fournisseur, les photos et les remplacements. Les téléphones, e-mails et réseaux sont masqués
                 automatiquement : CabaHub suit la conversation et peut autoriser le partage si nécessaire.
               </p>
-              <div id="messages" className="max-h-[480px] space-y-3 overflow-y-auto">
+              <div id="messages" className="max-h-[60vh] scroll-mt-20 space-y-3 overflow-y-auto lg:max-h-[480px]">
                 {messages.length === 0 && <p className="muted">Aucun message pour l’instant.</p>}
                 {messages.map((m) => {
                   const mine = m.sender_id === u.id;
@@ -456,6 +480,9 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
             </dl>
           </Section>
 
+          {payments.length > 0 && (
+            <div id="paiements" className="scroll-mt-20" />
+          )}
           {payments.length > 0 && (
             <Section title="Paiements">
               <p className="mb-3 text-xs text-ink-soft">L’argent ne passe pas par CabaHub : le client paie l’importateur et chaque paiement est prouvé puis confirmé ici.</p>

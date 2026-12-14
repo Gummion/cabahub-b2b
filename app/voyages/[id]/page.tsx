@@ -161,7 +161,7 @@ export default async function TripLanding({
               <section className="card p-6">
                 <h2 className="h2">Produits déjà sélectionnés sur ce départ</h2>
                 <p className="muted mt-1">Prix tout compris, fournisseur vérifié par CabaHub : commandez-les en 1 clic.</p>
-                <div className="mt-4 grid gap-3 sm:grid-cols-2">{tripProducts.map((c) => <ProductCard key={c.slug} p={c} />)}</div>
+                <div className="mt-4 grid grid-cols-2 gap-3">{tripProducts.map((c) => <ProductCard key={c.slug} p={c} />)}</div>
               </section>
             )}
 
