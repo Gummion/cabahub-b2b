@@ -30,6 +30,13 @@ export default async function SupplierPage({ params, searchParams }: { params: P
         action={<Link href={`/admin/produits/nouveau?fournisseur=${s.id}`} className="btn-primary">Ajouter un produit</Link>}
       />
       <Flash sp={sp} />
+      {!s.validated && (
+        <div className="mb-5 rounded-xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200">
+          <b>Fiche créée automatiquement à l’import d’un produit.</b> Vérifiez le nom, complétez le paiement, la livraison et les documents,
+          choisissez le niveau de confiance, puis cliquez sur « Enregistrer » : la fiche sera validée et vous pourrez publier ses produits.
+          {s.source_badges && <div className="mt-1">Badges vus sur la plateforme : {s.source_badges}</div>}
+        </div>
+      )}
       <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
         <Section title="Fiche"><SupplierForm s={s} /></Section>
         <div className="space-y-6">

@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { getUser, isAdmin, requireAdmin, requireUser } from '@/lib/auth';
 import { slugify } from '@/lib/catalog';
+import { cleanImport, ImportData, parseText, platformOf } from '@/lib/productParse';
 import { one, qp } from '@/lib/db';
 import { audit, normPhone, notify, notifyAdmins, num, saveBuffer, saveFile, str } from '@/lib/util';
 
@@ -56,7 +57,7 @@ export async function saveSupplier(fd: FormData) {
   let sid = id;
   if (id) {
     const sets = cols.split(',').map((c, i) => `${c.trim()} = $${i + 1}`).join(', ');
-    await qp(`UPDATE suppliers SET ${sets}, updated_at = now() WHERE id = $${vals.length + 1}`, [...vals, id]);
+    await qp(`UPDATE suppliers SET ${sets}, validated = true, updated_at = now() WHERE id = $${vals.length + 1}`, [...vals, id]);
     await audit(u.id, 'fournisseur_modifie', 'supplier', id);
   } else {
     const ph = vals.map((_, i) => `$${i + 1}`).join(',');
@@ -121,45 +122,53 @@ function safeUrl(raw: string) {
   }
 }
 
-export type LinkInfo = { ok: boolean; title?: string; image?: string; price?: number; currency?: string; moq?: number; unit?: string; platform?: string; message?: string };
+export type LinkInfo = ImportData & { ok: boolean; message?: string };
+
+const BLOCKED_MSG =
+  'Ce site ne laisse pas notre serveur lire la page (fréquent sur Alibaba, 1688 et Made-in-China). Utilisez le bouton « Importer dans CabaHub » depuis la page du produit, ou collez le texte de la page.';
 
 export async function fetchProductInfo(url: string): Promise<LinkInfo> {
   await requireAdmin();
   const u = safeUrl(url.trim());
   if (!u) return { ok: false, message: 'Lien invalide.' };
-  const host = u.hostname;
-  const platform = host.includes('made-in-china') ? 'made-in-china' : host.includes('1688') ? '1688' : host.includes('aliexpress') ? 'aliexpress' : host.includes('alibaba') ? 'alibaba' : 'autre';
+  const platform = platformOf(u.href);
   try {
     const res = await fetch(u, {
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36',
-        'Accept-Language': 'en,fr;q=0.8',
+        'Accept-Language': 'fr,en;q=0.8',
         Accept: 'text/html',
       },
       redirect: 'follow',
       signal: AbortSignal.timeout(9000),
     });
-    const html = (await res.text()).slice(0, 1_500_000);
-    let title = meta(html, 'og:title') || decode(html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1] ?? '');
-    title = title.replace(/\s*[-|]\s*(Made-in-China\.com|Alibaba\.com|1688\.com|AliExpress).*$/i, '');
-    let image = meta(html, 'og:image') || meta(html, 'twitter:image');
-    if (image.startsWith('//')) image = 'https:' + image;
-    const text = html.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<[^>]+>/g, ' ');
-    let price: number | undefined;
-    let currency: string | undefined;
-    const usd = text.match(/US\s?\$\s?([\d.,]+)/i);
-    const eur = text.match(/€\s?([\d.,]+)|([\d.,]+)\s?€/);
-    const cny = text.match(/[¥￥]\s?([\d.,]+)/);
-    if (usd) { price = Number(usd[1].replace(/,/g, '')); currency = 'USD'; }
-    else if (cny) { price = Number(cny[1].replace(/,/g, '')); currency = 'CNY'; }
-    else if (eur) { price = Number((eur[1] ?? eur[2]).replace(',', '.')); currency = 'EUR'; }
-    const moqM = text.match(/([\d.,]+)\s*(kg|kilograms?|pieces?|pcs|units?|sets?|bags?)\s*\(\s*MOQ\s*\)/i) ?? text.match(/Min\.?\s*Order:?\s*([\d.,]+)\s*(kg|pieces?|pcs|units?|sets?|bags?)/i);
-    const moq = moqM ? Number(moqM[1].replace(/,/g, '')) : undefined;
-    const unit = moqM ? (/^kg|kilo/i.test(moqM[2]) ? 'kg' : 'pièce') : undefined;
-    if (!title && !image) return { ok: false, platform, message: 'Le site n’a pas laissé lire la page (fréquent sur 1688 et Alibaba). Remplissez les champs à la main.' };
-    return { ok: true, title: title.slice(0, 200), image: image || undefined, price: price && Number.isFinite(price) ? price : undefined, currency, moq, unit, platform };
+    const final = new URL(res.url || u.href);
+    if (final.pathname === '/' && u.pathname !== '/') return { ok: false, platform, message: BLOCKED_MSG };
+    const html = (await res.text()).slice(0, 2_000_000);
+    const text = html.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<br\s*\/?>|<\/(p|div|li|tr|h\d)>/gi, '\n').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ');
+    const parsed = parseText(decode(text).replace(/ +\n/g, '\n'));
+    let title = meta(html, 'og:title') || decode(html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i)?.[1]?.replace(/<[^>]+>/g, '') ?? '') || decode(html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1] ?? '');
+    const images: string[] = [];
+    const og = meta(html, 'og:image');
+    if (og) images.push(og.startsWith('//') ? 'https:' + og : og);
+    for (const ld of html.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
+      try {
+        const j = JSON.parse(ld[1]);
+        const prod = [j, ...(Array.isArray(j?.['@graph']) ? j['@graph'] : [])].find((x) => x?.['@type'] === 'Product');
+        if (prod) {
+          title = title || prod.name;
+          for (const im of [].concat(prod.image ?? [])) if (typeof im === 'string') images.push(im);
+          const off = [].concat(prod.offers ?? [])[0] as Record<string, any> | undefined;
+          if (off && !parsed.price) Object.assign(parsed, { price: Number(off.price ?? off.lowPrice), priceMax: Number(off.highPrice) || undefined, currency: off.priceCurrency });
+        }
+      } catch {}
+    }
+    if (!title && !images.length) return { ok: false, platform, message: BLOCKED_MSG };
+    const store = platform === 'made-in-china' ? (u.pathname.match(/^\/(co_[^/]+)\//)?.[1] ? `${u.protocol}//${u.hostname}/${u.pathname.match(/^\/(co_[^/]+)\//)![1]}/` : undefined) : undefined;
+    const d = cleanImport({ ...parsed, url: u.origin + u.pathname, platform, title, images, supplier: { ...parsed.supplier, store } });
+    return { ok: true, ...d };
   } catch {
-    return { ok: false, platform, message: 'Page inaccessible depuis notre serveur. Remplissez les champs à la main.' };
+    return { ok: false, platform, message: BLOCKED_MSG };
   }
 }
 
@@ -188,12 +197,43 @@ export async function saveProduct(fd: FormData) {
   if (!title) fail(back, 'Indiquez le nom du produit.');
   if (unitPrice <= 0) fail(back, 'Indiquez le prix fournisseur.');
   const tripId = Number(fd.get('trip_id')) || null;
-  const supplierId = Number(fd.get('supplier_id')) || null;
-  const status = str(fd.get('status')) || 'draft';
-  if (status === 'published' && (!tripId || !supplierId)) fail(back, 'Pour publier, choisissez un fournisseur et un voyage.');
+  let routeId = Number(fd.get('route_id')) || null;
+  let supplierId = Number(fd.get('supplier_id')) || null;
+  let status = str(fd.get('status')) || 'draft';
+  let warn = '';
   if (tripId) {
-    const t = await one('SELECT accepts_buy FROM trips WHERE id = $1', [tripId]);
+    const t = await one('SELECT accepts_buy, route_id FROM trips WHERE id = $1', [tripId]);
     if (!t?.accepts_buy) fail(back, 'Ce voyage n’accepte pas les achats. Choisissez un voyage avec « Achat pour vous ».');
+    routeId = t!.route_id;
+  }
+  // Fournisseur détecté à l’import : on le retrouve, sinon on crée sa fiche « à valider ».
+  const ns = str(fd.get('new_supplier_name'));
+  if (!supplierId && ns) {
+    const store = str(fd.get('new_supplier_store'));
+    const found = await one(
+      `SELECT id FROM suppliers WHERE ($1 <> '' AND lower(rtrim(store_url,'/')) = lower(rtrim($1,'/'))) OR lower(name) = lower($2) LIMIT 1`,
+      [store, ns],
+    );
+    if (found) supplierId = found.id;
+    else {
+      const r = await one(
+        `INSERT INTO suppliers (name, platform, store_url, city, source_badges, validated, created_by, internal_note)
+         VALUES ($1,$2,$3,$4,$5,false,$6,$7) RETURNING id`,
+        [ns, str(fd.get('new_supplier_platform')) || 'autre', store || null, str(fd.get('new_supplier_city')) || null, str(fd.get('new_supplier_badges')) || null, u.id, `Créé automatiquement à l’import de « ${title} ». À vérifier.`],
+      );
+      supplierId = r!.id;
+      await audit(u.id, 'fournisseur_cree_import', 'supplier', supplierId);
+    }
+  }
+  if (status === 'published') {
+    if (!routeId) fail(back, 'Pour publier, choisissez au moins le trajet (il sert au calcul du transport).');
+    if (!supplierId) fail(back, 'Pour publier, choisissez ou importez un fournisseur.');
+    const sp = await one('SELECT validated, trust_level FROM suppliers WHERE id = $1', [supplierId]);
+    if (sp?.trust_level === 'bloque') fail(back, 'Ce fournisseur est bloqué.');
+    if (!sp?.validated) {
+      status = 'draft';
+      warn = ' Enregistré en brouillon : validez d’abord la fiche du fournisseur, puis publiez.';
+    }
   }
   const prev = id ? await one('SELECT images FROM products WHERE id = $1', [id]) : null;
   const remove = new Set(fd.getAll('remove_image').map(Number));
@@ -202,11 +242,17 @@ export async function saveProduct(fd: FormData) {
     const r = await saveFile(f, u.id, 'produit').catch((e) => fail(back, (e as Error).message));
     if (r) images.push(r.id);
   }
-  const imgUrl = str(fd.get('image_url'));
-  if (imgUrl) {
-    const r = await downloadImage(imgUrl, u.id);
-    if (r) images.unshift(r);
+  const urls = fd.getAll('image_url').map(String).filter(Boolean).slice(0, 6);
+  let got = 0;
+  const fetched: number[] = [];
+  for (const url of urls) {
+    const r = await downloadImage(url, u.id);
+    if (r) {
+      fetched.push(r);
+      got++;
+    }
   }
+  images.unshift(...fetched);
   const vals = [
     title,
     str(fd.get('category')) || null,
@@ -228,9 +274,11 @@ export async function saveProduct(fd: FormData) {
     str(fd.get('delivery_date')) || null,
     ['draft', 'published', 'archived'].includes(status) ? status : 'draft',
     bool(fd, 'featured'),
+    routeId,
+    str(fd.get('price_max')) ? num(fd.get('price_max')) : null,
   ];
   const cols = `title, category, description, specs, supplier_id, source_url, show_source, images, unit_label, unit_price, price_currency,
-    unit_weight_kg, moq_units, step_units, max_units, payment_fee_pct, trip_id, delivery_date, status, featured`;
+    unit_weight_kg, moq_units, step_units, max_units, payment_fee_pct, trip_id, delivery_date, status, featured, route_id, price_max`;
   let pid = id;
   if (id) {
     const sets = cols.split(',').map((c, i) => `${c.trim()} = $${i + 1}`).join(', ');
@@ -253,7 +301,10 @@ export async function saveProduct(fd: FormData) {
     }
   }
   revalidatePath('/produits');
-  done(`/admin/produits/${pid}`, status === 'published' ? 'Produit publié.' : 'Produit enregistré.');
+  done(
+    `/admin/produits/${pid}`,
+    (status === 'published' ? 'Produit publié.' : 'Produit enregistré.') + (urls.length ? ` Photos importées : ${got} sur ${urls.length}.` : '') + warn,
+  );
 }
 
 export async function duplicateProduct(fd: FormData) {
@@ -263,9 +314,9 @@ export async function duplicateProduct(fd: FormData) {
   if (!p) fail('/admin/produits', 'Produit introuvable.');
   const r = await one(
     `INSERT INTO products (slug, title, category, description, specs, supplier_id, source_url, show_source, images, unit_label, unit_price,
-       price_currency, unit_weight_kg, moq_units, step_units, max_units, payment_fee_pct, status, created_by)
+       price_currency, unit_weight_kg, moq_units, step_units, max_units, payment_fee_pct, status, created_by, route_id, price_max)
      SELECT $2, title, category, description, specs, supplier_id, source_url, show_source, images, unit_label, unit_price, price_currency,
-       unit_weight_kg, moq_units, step_units, max_units, payment_fee_pct, 'draft', $3 FROM products WHERE id = $1 RETURNING id`,
+       unit_weight_kg, moq_units, step_units, max_units, payment_fee_pct, 'draft', $3, route_id, price_max FROM products WHERE id = $1 RETURNING id`,
     [id, `tmp-${Date.now()}`, u.id],
   );
   await qp('UPDATE products SET slug = $1 WHERE id = $2', [`${slugify(p!.title)}-${r!.id}`, r!.id]);

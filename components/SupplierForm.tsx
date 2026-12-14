@@ -72,7 +72,7 @@ export function SupplierForm({ s }: { s: S }) {
         <label className="mt-3 block"><span className="label">Avis CabaHub (montré aux clients)</span><textarea name="public_note" rows={2} defaultValue={v('public_note')} className="input" placeholder="Usine sérieuse, analyses Eurofins fournies, emballage soigné." /></label>
         <label className="mt-3 block"><span className="label">Notes internes (jamais montrées)</span><textarea name="internal_note" rows={3} defaultValue={v('internal_note')} className="input" placeholder="Préfère Alipay. Réponse en 1 h. Prix négociable à partir de 25 kg." /></label>
       </fieldset>
-      <button className="btn-primary">{s ? 'Enregistrer' : 'Créer le fournisseur'}</button>
+      <button className="btn-primary">{s ? (s.validated ? 'Enregistrer' : 'Enregistrer et valider la fiche') : 'Créer le fournisseur'}</button>
     </form>
   );
 }

@@ -73,7 +73,7 @@ export function ProductOrderForm({
             <button type="button" key={x} onClick={() => set(x)} className={`rounded-full px-3 py-1 text-xs ring-1 ${qty === x ? 'bg-brand-600 text-white ring-brand-600' : 'bg-white ring-slate-200'}`}>{x} {u}</button>
           ))}
         </div>
-        <span className="hint block">Minimum {calc.moq} {u} · encore {calc.maxUnits} {u} disponibles sur ce départ.</span>
+        <span className="hint block">Minimum {calc.moq} {u}{calc.maxUnits < 9999 ? ` · encore ${calc.maxUnits} ${u} disponibles` : ''}.</span>
       </div>
 
       <div className="rounded-xl bg-slate-50 p-4 text-sm ring-1 ring-slate-200">
@@ -99,8 +99,8 @@ export function ProductOrderForm({
         )}
         <div className="mt-3 space-y-2 rounded-lg bg-white p-3 ring-1 ring-slate-200">
           <div className="text-xs font-semibold uppercase tracking-wide text-ink-soft">Vous payez en 2 fois, jamais sur le site</div>
-          <div className="flex justify-between gap-3"><span><b>1.</b> Avant le {deadline}, à l’importateur (marchandise + frais + commission)</span><b className="shrink-0">{fmt(before)}</b></div>
-          <div className="flex justify-between gap-3"><span><b>2.</b> À la remise, vers le {deliveryDate} (transport + service)</span><b className="shrink-0">{fmt(after)}</b></div>
+          <div className="flex justify-between gap-3"><span><b>1.</b> Avant l’achat ({deadline}), à l’importateur : marchandise + frais + commission</span><b className="shrink-0">{fmt(before)}</b></div>
+          <div className="flex justify-between gap-3"><span><b>2.</b> À la remise ({deliveryDate}) : transport + service</span><b className="shrink-0">{fmt(after)}</b></div>
         </div>
       </div>
 

@@ -40,8 +40,9 @@ export function ProductCard({ p }: { p: CardProduct }) {
           ) : (
             <div className="text-sm text-ink-soft">Prix au prochain départ</div>
           )}
-          <div className="text-xs text-ink-soft">
-            Livré en Algérie{p.delivery ? ` le ${d(p.delivery)}` : ''} · dès {p.minQty} {p.unit}
+          <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-semibold">
+            <span className={`rounded-full px-2 py-0.5 ${p.delivery ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-100 text-slate-700'}`}>🚚 {p.delivery ? `Livré le ${d(p.delivery)}` : 'Prochain départ'}</span>
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-700">Dès {p.minQty} {p.unit}</span>
           </div>
         </div>
       </div>

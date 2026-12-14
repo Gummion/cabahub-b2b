@@ -313,3 +313,8 @@ CREATE TABLE IF NOT EXISTS products (id SERIAL PRIMARY KEY, slug TEXT UNIQUE NOT
 CREATE TABLE IF NOT EXISTS product_requests (id SERIAL PRIMARY KEY, url TEXT, title TEXT, quantity TEXT, budget TEXT, notes TEXT, file_id INT, name TEXT NOT NULL, phone TEXT NOT NULL, wilaya TEXT, user_id INT REFERENCES users(id), status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new','in_progress','quoted','refused')), product_id INT REFERENCES products(id), admin_note TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now());
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS product_id INT REFERENCES products(id);
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS supplier_id INT REFERENCES suppliers(id);
+-- Import automatique : fournisseurs à valider, produits sans voyage (prix par trajet)
+ALTER TABLE suppliers ADD COLUMN IF NOT EXISTS validated BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE suppliers ADD COLUMN IF NOT EXISTS source_badges TEXT;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS route_id INT REFERENCES routes(id);
+ALTER TABLE products ADD COLUMN IF NOT EXISTS price_max NUMERIC;

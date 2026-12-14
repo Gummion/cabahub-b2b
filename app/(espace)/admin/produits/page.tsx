@@ -14,7 +14,7 @@ export default async function Products({ searchParams }: { searchParams: Promise
   const rows = await qp(
     `SELECT p.*, s.name AS supplier_name, s.trust_level, t.depart_date, t.order_deadline, r.origin_city, r.dest_city,
        (SELECT COUNT(*) FROM orders o WHERE o.product_id = p.id AND o.status <> 'cancelled')::int AS orders
-     FROM products p LEFT JOIN suppliers s ON s.id = p.supplier_id LEFT JOIN trips t ON t.id = p.trip_id LEFT JOIN routes r ON r.id = t.route_id
+     FROM products p LEFT JOIN suppliers s ON s.id = p.supplier_id LEFT JOIN trips t ON t.id = p.trip_id LEFT JOIN routes r ON r.id = COALESCE(t.route_id, p.route_id)
      ORDER BY CASE p.status WHEN 'published' THEN 0 WHEN 'draft' THEN 1 ELSE 2 END, p.created_at DESC`,
   );
   return (
@@ -37,7 +37,7 @@ export default async function Products({ searchParams }: { searchParams: Promise
                 <div className="flex flex-wrap items-center gap-2"><b className="truncate">{p.title}</b><Badge tone={ST[p.status][1]}>{ST[p.status][0]}</Badge>{p.featured && <Badge tone="violet">À la une</Badge>}</div>
                 <div className="text-xs text-ink-soft">
                   {n(p.unit_price, 2)} {p.price_currency}/{p.unit_label} · {p.supplier_name ? <>{p.supplier_name} ({TRUST[p.trust_level].short})</> : 'sans fournisseur'} ·{' '}
-                  {p.trip_id ? `${p.origin_city} → ${p.dest_city}, départ ${d(p.depart_date)}` : 'sans voyage'} · {p.orders} commande(s)
+                  {p.trip_id ? `${p.origin_city} → ${p.dest_city}, départ ${d(p.depart_date)}` : p.origin_city ? `${p.origin_city} → ${p.dest_city}, sans départ fixé` : 'sans trajet'} · {p.orders} commande(s)
                 </div>
               </div>
             </Link>

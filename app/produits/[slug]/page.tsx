@@ -48,7 +48,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
   const ref = calc ? Math.max(calc.moq, Math.min(10, calc.maxUnits || calc.moq)) : 0;
   const refQ = calc ? quote(calc, ref) : null;
   const related = (await catalogCards('p.id <> $1 AND (p.category = $2 OR p.supplier_id = $3)', [p.id, p.category ?? '', p.supplier_id ?? 0], 4));
-  const imp = trip ? `CB-${String(trip.importer_id).padStart(3, '0')}` : '';
+  const imp = trip ? `CB-${String(trip.importer_id).padStart(3, '0')}` : 'CabaHub du trajet';
   const fid = supplier ? `F-${String(supplier.id).padStart(3, '0')}` : '';
   const defaults = user?.role === 'client' ? { name: user.full_name || user.company, phone: (user.phone ?? '').replace('+213', '0'), wilaya: user.wilaya ?? undefined } : undefined;
 
@@ -89,6 +89,11 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
                     ⏳ Commandes ouvertes jusqu’au <b>{d(trip.order_deadline)}</b> · plus que <b>{calc?.maxUnits} {p.unit_label}</b> sur ce départ.
                   </p>
                 )}
+                {!trip && open && ctx.route && (
+                  <p className="mt-4 rounded-xl bg-brand-50 p-3 text-sm text-brand-900 ring-1 ring-brand-200">
+                    ✈️ Livré par le prochain départ {ctx.route.origin_city} → {ctx.route.dest_city}. CabaHub vous confirme la date sur WhatsApp.
+                  </p>
+                )}
                 {p.show_source && p.source_url && <a href={p.source_url} target="_blank" rel="noopener noreferrer" className="link mt-3 inline-block text-sm">Voir la fiche d’origine</a>}
               </div>
             </div>
@@ -97,14 +102,14 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
             <div className="card p-5 shadow-lg ring-2 ring-brand-500/20 sm:p-6">
               <h2 className="text-xl font-bold">Commander</h2>
               <div className="mt-3"><Flash sp={sp} /></div>
-              {open && calc && trip ? (
+              {open && calc ? (
                 <ProductOrderForm
                   action={productOrder}
                   productId={p.id}
                   calc={calc}
                   wilayas={WILAYAS}
-                  deadline={d(trip.order_deadline)}
-                  deliveryDate={d(delivery)}
+                  deadline={trip ? `le ${d(trip.order_deadline)}` : 'la date que CabaHub vous confirme'}
+                  deliveryDate={delivery ? `le ${d(delivery)}` : 'à l’arrivée du prochain départ'}
                   defaults={defaults}
                   initialQty={ref}
                 />
@@ -132,9 +137,9 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
                 {[
                   ['Aujourd’hui', 'Vous commandez', 'Sans compte. Le prix est calculé et figé tout de suite.'],
                   ['Sous 24 h', 'CabaHub vous appelle sur WhatsApp', 'Nous confirmons la quantité et vous donnons les coordonnées de paiement de l’importateur.'],
-                  [trip ? `Avant le ${d(trip.order_deadline)}` : 'Avant le départ', 'Vous payez la marchandise', 'À l’importateur (CCP, BaridiMob, virement). Vous déposez le reçu sur CabaHub, il confirme.'],
-                  [trip ? `Vers le ${d(trip.depart_date)}` : 'Au départ', `L’importateur ${imp} achète chez le fournisseur ${fid}`, 'Il paie, contrôle la marchandise, envoie le ticket et les photos. Le fournisseur livre à son hôtel.'],
-                  [delivery ? `Le ${d(delivery)}` : 'À l’arrivée', 'Vous recevez votre commande', `Remise ${trip?.handover_place ? `à ${trip.handover_place}` : 'au lieu convenu'} contre votre code à 4 chiffres. Vous payez alors le transport et le service.`],
+                  [trip ? `Avant le ${d(trip.order_deadline)}` : 'Après confirmation', 'Vous payez la marchandise', 'À l’importateur (CCP, BaridiMob, virement). Vous déposez le reçu sur CabaHub, il confirme.'],
+                  [trip ? `Vers le ${d(trip.depart_date)}` : 'Au prochain départ', `L’importateur ${imp} achète chez le fournisseur ${fid}`, 'Il paie, contrôle la marchandise, envoie le ticket et les photos. Le fournisseur livre à son hôtel.'],
+                  [delivery ? `Le ${d(delivery)}` : 'À l’arrivée en Algérie', 'Vous recevez votre commande', `Remise ${trip?.handover_place ? `à ${trip.handover_place}` : 'au lieu convenu'} contre votre code à 4 chiffres. Vous payez alors le transport et le service.`],
                 ].map(([when, a, b], i) => (
                   <li key={i} className="flex gap-4">
                     <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-brand-600 text-sm font-bold text-white">{i + 1}</span>

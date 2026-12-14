@@ -184,7 +184,11 @@ export async function productOrder(fd: FormData) {
   if (Math.abs(qty / c.step - Math.round(qty / c.step)) > 1e-9) fail(formPath, `La quantité doit être un multiple de ${c.step}.`);
   const q = quote(c, qty);
   const s = ctx.supplier;
-  fd.set('trip_id', String(ctx.trip!.id));
+  if (ctx.trip) fd.set('trip_id', String(ctx.trip.id));
+  else {
+    fd.delete('trip_id');
+    fd.set('route_id', String(ctx.route!.id));
+  }
   fd.set('type', 'buy_advance');
   fd.set('est_weight_kg', String(Math.round(qty * c.unitWeight * 1000) / 1000));
   fd.set('item_label', `${p.title}`);
