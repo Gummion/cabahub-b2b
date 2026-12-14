@@ -318,3 +318,15 @@ ALTER TABLE suppliers ADD COLUMN IF NOT EXISTS validated BOOLEAN NOT NULL DEFAUL
 ALTER TABLE suppliers ADD COLUMN IF NOT EXISTS source_badges TEXT;
 ALTER TABLE products ADD COLUMN IF NOT EXISTS route_id INT REFERENCES routes(id);
 ALTER TABLE products ADD COLUMN IF NOT EXISTS price_max NUMERIC;
+-- Import complet : paliers de prix, variantes, vidéo, délais, colis, statistiques et profil du fournisseur
+ALTER TABLE products ADD COLUMN IF NOT EXISTS price_tiers JSONB NOT NULL DEFAULT '[]';
+ALTER TABLE products ADD COLUMN IF NOT EXISTS variants JSONB NOT NULL DEFAULT '[]';
+ALTER TABLE products ADD COLUMN IF NOT EXISTS video_url TEXT;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS lead_time TEXT;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS ship_from TEXT;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS pack_info TEXT;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS certifications TEXT;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS source_stats JSONB NOT NULL DEFAULT '{}';
+ALTER TABLE products ADD COLUMN IF NOT EXISTS publish_on_validation BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE suppliers ADD COLUMN IF NOT EXISTS address TEXT;
+ALTER TABLE suppliers ADD COLUMN IF NOT EXISTS source_info JSONB NOT NULL DEFAULT '{}';

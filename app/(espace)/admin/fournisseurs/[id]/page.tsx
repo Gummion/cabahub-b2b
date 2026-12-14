@@ -40,6 +40,17 @@ export default async function SupplierPage({ params, searchParams }: { params: P
       <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
         <Section title="Fiche"><SupplierForm s={s} /></Section>
         <div className="space-y-6">
+          {Object.keys(s.source_info ?? {}).length > 0 && (
+            <Section title="Profil relevé sur la plateforme">
+              <dl className="space-y-1.5 text-sm">
+                {Object.entries(s.source_info as Record<string, string>).map(([k, v]) => (
+                  <div key={k} className="grid grid-cols-[45%_1fr] gap-2"><dt className="text-ink-soft">{k}</dt><dd className="font-medium">{v}</dd></div>
+                ))}
+              </dl>
+              {s.source_badges && <p className="mt-2 text-xs text-ink-soft">Badges : {s.source_badges}</p>}
+              <p className="hint mt-2">Relevé automatiquement à l’import. Les clients ne voient jamais le nom, l’adresse ni le numéro d’audit.</p>
+            </Section>
+          )}
           <Section title="Bilan CabaHub">
             <dl className="grid grid-cols-2 gap-3 text-sm">
               <div><dt className="text-ink-soft">Commandes</dt><dd className="text-xl font-bold">{stats.orders}</dd></div>

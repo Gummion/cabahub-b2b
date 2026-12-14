@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { getUser, isAdmin, requireAdmin, requireUser } from '@/lib/auth';
-import { slugify } from '@/lib/catalog';
+import { parseTiers, parseVariants, slugify } from '@/lib/catalog';
 import { cleanImport, ImportData, parseText, platformOf } from '@/lib/productParse';
 import { one, qp } from '@/lib/db';
 import { audit, normPhone, notify, notifyAdmins, num, saveBuffer, saveFile, str } from '@/lib/util';
@@ -16,6 +16,21 @@ function done(path: string, msg: string): never {
   redirect(`${path}${path.includes('?') ? '&' : '?'}ok=${encodeURIComponent(msg)}`);
 }
 const bool = (fd: FormData, k: string) => fd.get(k) === 'on' || fd.get(k) === '1';
+/** Objet { libellé: valeur } reçu en JSON d’un champ caché (valeurs courtes uniquement). */
+function jsonObj(v: FormDataEntryValue | null): Record<string, string> {
+  try {
+    const o = JSON.parse(String(v ?? '{}'));
+    if (!o || typeof o !== 'object' || Array.isArray(o)) return {};
+    return Object.fromEntries(
+      Object.entries(o)
+        .filter(([k, x]) => k.length <= 60 && (typeof x === 'string' || typeof x === 'number'))
+        .slice(0, 40)
+        .map(([k, x]) => [k, String(x).slice(0, 400)]),
+    );
+  } catch {
+    return {};
+  }
+}
 
 /* ---------------- Fournisseurs ---------------- */
 
@@ -50,22 +65,36 @@ export async function saveSupplier(fd: FormData) {
     ['partenaire', 'verifie', 'nouveau', 'bloque'].includes(level) ? level : 'nouveau',
     str(fd.get('public_note')) || null,
     str(fd.get('internal_note')) || null,
+    str(fd.get('address')) || null,
   ];
   const cols = `name, platform, store_url, city, country, kind, contact_name, contact, payment_methods, card_fee_pct, hotel_delivery,
     hotel_delivery_days, hotel_delivery_free, pickup_possible, docs_proforma, docs_invoice, docs_lab, license_checked, custom_labels,
-    moq_note, trust_level, public_note, internal_note`;
+    moq_note, trust_level, public_note, internal_note, address`;
   let sid = id;
+  let extra = '';
   if (id) {
+    const before = await one('SELECT validated FROM suppliers WHERE id = $1', [id]);
     const sets = cols.split(',').map((c, i) => `${c.trim()} = $${i + 1}`).join(', ');
     await qp(`UPDATE suppliers SET ${sets}, validated = true, updated_at = now() WHERE id = $${vals.length + 1}`, [...vals, id]);
-    await audit(u.id, 'fournisseur_modifie', 'supplier', id);
+    await audit(u.id, before?.validated ? 'fournisseur_modifie' : 'fournisseur_valide', 'supplier', id);
+    if (level !== 'bloque') {
+      const pub = await qp(
+        `UPDATE products SET status = 'published', publish_on_validation = false, updated_at = now()
+         WHERE supplier_id = $1 AND status = 'draft' AND publish_on_validation AND (route_id IS NOT NULL OR trip_id IS NOT NULL) RETURNING id`,
+        [id],
+      );
+      if (pub.length) {
+        extra = ` ${pub.length} produit(s) en attente publié(s) dans le catalogue.`;
+        revalidatePath('/produits');
+      }
+    }
   } else {
     const ph = vals.map((_, i) => `$${i + 1}`).join(',');
     const r = await one(`INSERT INTO suppliers (${cols}, created_by) VALUES (${ph}, $${vals.length + 1}) RETURNING id`, [...vals, u.id]);
     sid = r!.id;
     await audit(u.id, 'fournisseur_cree', 'supplier', sid);
   }
-  done(`/admin/fournisseurs/${sid}`, 'Fournisseur enregistré.');
+  done(`/admin/fournisseurs/${sid}`, (id ? 'Fiche fournisseur enregistrée et validée.' : 'Fournisseur enregistré.') + extra);
 }
 
 export async function rateSupplier(fd: FormData) {
@@ -207,6 +236,7 @@ export async function saveProduct(fd: FormData) {
     routeId = t!.route_id;
   }
   // Fournisseur détecté à l’import : on le retrouve, sinon on crée sa fiche « à valider ».
+  const supInfo = jsonObj(fd.get('supplier_info_json'));
   const ns = str(fd.get('new_supplier_name'));
   if (!supplierId && ns) {
     const store = str(fd.get('new_supplier_store'));
@@ -216,15 +246,33 @@ export async function saveProduct(fd: FormData) {
     );
     if (found) supplierId = found.id;
     else {
+      const kind = str(fd.get('new_supplier_kind'));
       const r = await one(
-        `INSERT INTO suppliers (name, platform, store_url, city, source_badges, validated, created_by, internal_note)
-         VALUES ($1,$2,$3,$4,$5,false,$6,$7) RETURNING id`,
-        [ns, str(fd.get('new_supplier_platform')) || 'autre', store || null, str(fd.get('new_supplier_city')) || null, str(fd.get('new_supplier_badges')) || null, u.id, `Créé automatiquement à l’import de « ${title} ». À vérifier.`],
+        `INSERT INTO suppliers (name, platform, store_url, city, source_badges, validated, created_by, internal_note, address, country, kind, source_info)
+         VALUES ($1,$2,$3,$4,$5,false,$6,$7,$8,$9,$10,$11) RETURNING id`,
+        [
+          ns,
+          str(fd.get('new_supplier_platform')) || 'autre',
+          store || null,
+          str(fd.get('new_supplier_city')) || null,
+          str(fd.get('new_supplier_badges')) || null,
+          u.id,
+          `Créé automatiquement à l’import de « ${title} ». À vérifier.`,
+          str(fd.get('new_supplier_address')) || null,
+          str(fd.get('new_supplier_country')) || 'Chine',
+          ['usine', 'negoce', 'grossiste'].includes(kind) ? kind : 'usine',
+          JSON.stringify(supInfo),
+        ],
       );
       supplierId = r!.id;
       await audit(u.id, 'fournisseur_cree_import', 'supplier', supplierId);
     }
   }
+  // Profil relevé sur la plateforme : il complète la fiche d’un fournisseur déjà connu.
+  if (supplierId && Object.keys(supInfo).length) {
+    await qp(`UPDATE suppliers SET source_info = source_info || $1::jsonb, updated_at = now() WHERE id = $2`, [JSON.stringify(supInfo), supplierId]);
+  }
+  let publishLater = false;
   if (status === 'published') {
     if (!routeId) fail(back, 'Pour publier, choisissez au moins le trajet (il sert au calcul du transport).');
     if (!supplierId) fail(back, 'Pour publier, choisissez ou importez un fournisseur.');
@@ -232,9 +280,13 @@ export async function saveProduct(fd: FormData) {
     if (sp?.trust_level === 'bloque') fail(back, 'Ce fournisseur est bloqué.');
     if (!sp?.validated) {
       status = 'draft';
-      warn = ' Enregistré en brouillon : validez d’abord la fiche du fournisseur, puis publiez.';
+      publishLater = true;
+      warn = ' Il sera publié automatiquement dès que vous validerez la fiche du fournisseur.';
     }
   }
+  const tiers = parseTiers(str(fd.get('price_tiers')));
+  const variants = parseVariants(str(fd.get('variants')));
+  const stats = jsonObj(fd.get('source_stats'));
   const prev = id ? await one('SELECT images FROM products WHERE id = $1', [id]) : null;
   const remove = new Set(fd.getAll('remove_image').map(Number));
   const images: number[] = ((prev?.images as number[]) ?? []).filter((x) => !remove.has(x));
@@ -276,9 +328,19 @@ export async function saveProduct(fd: FormData) {
     bool(fd, 'featured'),
     routeId,
     str(fd.get('price_max')) ? num(fd.get('price_max')) : null,
+    JSON.stringify(tiers),
+    JSON.stringify(variants),
+    /^https?:\/\//.test(str(fd.get('video_url'))) ? str(fd.get('video_url')) : null,
+    str(fd.get('lead_time')) || null,
+    str(fd.get('ship_from')) || null,
+    str(fd.get('pack_info')) || null,
+    str(fd.get('certifications')) || null,
+    JSON.stringify(stats),
+    publishLater,
   ];
   const cols = `title, category, description, specs, supplier_id, source_url, show_source, images, unit_label, unit_price, price_currency,
-    unit_weight_kg, moq_units, step_units, max_units, payment_fee_pct, trip_id, delivery_date, status, featured, route_id, price_max`;
+    unit_weight_kg, moq_units, step_units, max_units, payment_fee_pct, trip_id, delivery_date, status, featured, route_id, price_max,
+    price_tiers, variants, video_url, lead_time, ship_from, pack_info, certifications, source_stats, publish_on_validation`;
   let pid = id;
   if (id) {
     const sets = cols.split(',').map((c, i) => `${c.trim()} = $${i + 1}`).join(', ');
@@ -314,9 +376,11 @@ export async function duplicateProduct(fd: FormData) {
   if (!p) fail('/admin/produits', 'Produit introuvable.');
   const r = await one(
     `INSERT INTO products (slug, title, category, description, specs, supplier_id, source_url, show_source, images, unit_label, unit_price,
-       price_currency, unit_weight_kg, moq_units, step_units, max_units, payment_fee_pct, status, created_by, route_id, price_max)
+       price_currency, unit_weight_kg, moq_units, step_units, max_units, payment_fee_pct, status, created_by, route_id, price_max,
+       price_tiers, variants, video_url, lead_time, ship_from, pack_info, certifications, source_stats)
      SELECT $2, title, category, description, specs, supplier_id, source_url, show_source, images, unit_label, unit_price, price_currency,
-       unit_weight_kg, moq_units, step_units, max_units, payment_fee_pct, 'draft', $3, route_id, price_max FROM products WHERE id = $1 RETURNING id`,
+       unit_weight_kg, moq_units, step_units, max_units, payment_fee_pct, 'draft', $3, route_id, price_max,
+       price_tiers, variants, video_url, lead_time, ship_from, pack_info, certifications, source_stats FROM products WHERE id = $1 RETURNING id`,
     [id, `tmp-${Date.now()}`, u.id],
   );
   await qp('UPDATE products SET slug = $1 WHERE id = $2', [`${slugify(p!.title)}-${r!.id}`, r!.id]);

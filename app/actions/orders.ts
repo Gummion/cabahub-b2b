@@ -193,9 +193,16 @@ export async function productOrder(fd: FormData) {
   fd.set('est_weight_kg', String(Math.round(qty * c.unitWeight * 1000) / 1000));
   fd.set('item_label', `${p.title}`);
   fd.set('item_qty', String(qty));
-  fd.set('item_price', String(Math.round(c.unitPriceRoute * 10000) / 10000));
+  fd.set('item_price', String(Math.round(q.unitPriceRoute * 10000) / 10000));
   fd.set('item_url', p.source_url ?? '');
-  fd.set('item_details', `Unité : ${c.unitLabel} · produit catalogue CabaHub P-${p.id}`);
+  const opts: string[] = [];
+  ((p.variants ?? []) as { name: string; values: string[] }[]).forEach((v, i) => {
+    const pick = str(fd.get(`variant_${i}`));
+    if (!pick || !v.values.includes(pick)) fail(formPath, `Choisissez : ${v.name}.`);
+    opts.push(`${v.name} : ${pick}`);
+  });
+  fd.set('item_details', `Unité : ${c.unitLabel}${opts.length ? ' · ' + opts.join(' · ') : ''} · produit catalogue CabaHub P-${p.id}`);
+  if (opts.length) fd.set('notes', [str(fd.get('notes')), `Options : ${opts.join(', ')}`].filter(Boolean).join(' · '));
   fd.set('local_fees', String(Math.round(q.fee * 100) / 100));
   fd.set('supplier_info', s ? `${s.name} (${PLATFORMS[s.platform] ?? s.platform})` : '');
   fd.set('supplier_contact', s?.contact ?? '');

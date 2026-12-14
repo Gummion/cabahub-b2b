@@ -33,7 +33,9 @@ export async function productContext(p: Record<string, any>) {
   const rates = await qp('SELECT code, rate_da FROM currencies');
   const rate = (c: string) => Number(rates.find((r) => r.code === c)?.rate_da ?? 0);
   const priceRateDa = rate(p.price_currency) || pricing.rateDa;
-  const unitPriceRoute = (Number(p.unit_price) * priceRateDa) / pricing.rateDa;
+  const tiers = ((p.price_tiers ?? []) as { min: number; price: number }[]).map((t) => ({ min: Number(t.min), price: Number(t.price) })).filter((t) => t.min > 0 && t.price > 0);
+  const basePrice = tiers.length ? Math.max(...tiers.map((t) => t.price)) : Number(p.unit_price);
+  const unitPriceRoute = (basePrice * priceRateDa) / pricing.rateDa;
   const feePct = p.payment_fee_pct != null ? Number(p.payment_fee_pct) : supplier ? Number(supplier.card_fee_pct) : settings.payment_fee_pct ?? 3;
   const unitWeight = Math.max(0.001, Number(p.unit_weight_kg));
   const step = Math.max(1, Number(p.step_units) || 1);
@@ -64,8 +66,9 @@ export async function productContext(p: Record<string, any>) {
     pricing,
     routeCurrency: pricing.currency,
     priceCurrency: p.price_currency,
-    unitPrice: Number(p.unit_price),
+    unitPrice: basePrice,
     unitPriceRoute,
+    tiers,
     priceRateDa,
     feePct,
     unitWeight,
@@ -115,7 +118,7 @@ export async function catalogCards(where = 'TRUE', params: unknown[] = [], limit
 export async function publicSuppliers(where = 'TRUE', params: unknown[] = []) {
   return qp(
     `SELECT s.id, s.city, s.country, s.kind, s.trust_level, s.public_note, s.license_checked, s.docs_lab, s.docs_proforma, s.docs_invoice,
-       s.custom_labels, s.hotel_delivery, s.created_at,
+       s.custom_labels, s.hotel_delivery, s.created_at, s.source_info,
        (SELECT COUNT(*) FROM products p WHERE p.supplier_id = s.id AND p.status = 'published')::int AS products,
        (SELECT COUNT(*) FROM orders o WHERE o.supplier_id = s.id AND o.status IN ('delivered','completed'))::int AS delivered,
        (SELECT ROUND(AVG((quality + reliability + communication) / 3.0)::numeric, 1) FROM supplier_ratings r WHERE r.supplier_id = s.id) AS rating,

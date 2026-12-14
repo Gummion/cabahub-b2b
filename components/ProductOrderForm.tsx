@@ -27,6 +27,7 @@ export function ProductOrderForm({
   deliveryDate,
   defaults,
   initialQty,
+  variants = [],
 }: {
   action: (fd: FormData) => void;
   productId: number;
@@ -36,6 +37,7 @@ export function ProductOrderForm({
   deliveryDate: string;
   defaults?: { name?: string; phone?: string; wilaya?: string };
   initialQty?: number;
+  variants?: { name: string; values: string[] }[];
 }) {
   const [qty, setQty] = useState(initialQty ?? calc.moq);
   const [details, setDetails] = useState(false);
@@ -49,6 +51,28 @@ export function ProductOrderForm({
       <input type="hidden" name="product_id" value={productId} />
       <input type="hidden" name="qty" value={qty} />
       <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
+
+      {variants.map((v, i) => (
+        <div key={v.name} role="group" aria-label={v.name}>
+          <span className="label">{v.name}</span>
+          <input type="hidden" name={`variant_name_${i}`} value={v.name} />
+          {v.values.length <= 6 && v.values.every((x) => x.length <= 24) ? (
+            <div className="flex flex-wrap gap-2">
+              {v.values.map((x, j) => (
+                <label key={x} className="cursor-pointer">
+                  <input type="radio" name={`variant_${i}`} value={x} defaultChecked={j === 0} className="peer sr-only" required />
+                  <span className="inline-block rounded-lg bg-white px-3 py-2 text-sm ring-1 ring-slate-300 peer-checked:bg-brand-600 peer-checked:text-white peer-checked:ring-brand-600">{x}</span>
+                </label>
+              ))}
+            </div>
+          ) : (
+            <select name={`variant_${i}`} required className="input" defaultValue="">
+              <option value="" disabled>Choisir…</option>
+              {v.values.map((x) => <option key={x} value={x}>{x}</option>)}
+            </select>
+          )}
+        </div>
+      ))}
 
       <div>
         <div className="label">Quantité ({u})</div>
@@ -89,7 +113,7 @@ export function ProductOrderForm({
         </button>
         {details && (
           <div className="mt-2 divide-y divide-slate-200">
-            <Line label={`Prix du fournisseur`} hint={`${qty} ${u} × ${num2(calc.unitPrice)} ${calc.priceCurrency}, au taux CabaHub (1 ${calc.priceCurrency} = ${calc.priceRateDa} DA)`} value={fmt(q.supplierDa)} />
+            <Line label={`Prix du fournisseur`} hint={`${qty} ${u} × ${num2(q.unitPrice)} ${calc.priceCurrency}, au taux CabaHub (1 ${calc.priceCurrency} = ${calc.priceRateDa} DA)`} value={fmt(q.supplierDa)} />
             <Line label={`Frais de paiement en Chine (${calc.feePct} %)`} hint="Paiement Alipay ou carte internationale de l’importateur" value={fmt(q.feeDa)} />
             <Line label="Commission d’achat" hint="L’importateur commande, paie, vérifie et récupère la marchandise" value={fmt(q.t.purchaseClient)} />
             <Line label={`Transport Chine → Algérie`} hint={`${q.t.billableKg} kg × ${fmt(q.t.billableKg ? q.t.transportClient / q.t.billableKg : 0)}/kg (poids réel pesé au départ)`} value={fmt(q.t.transportClient)} />

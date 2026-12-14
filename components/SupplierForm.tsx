@@ -23,6 +23,7 @@ export function SupplierForm({ s }: { s: S }) {
           <label className="block"><span className="label">Ville</span><input name="city" defaultValue={v('city')} className="input" placeholder="Guangzhou" /></label>
           <label className="block"><span className="label">Pays</span><input name="country" defaultValue={v('country') || 'Chine'} className="input" /></label>
         </div>
+        <label className="block sm:col-span-2"><span className="label">Adresse</span><input name="address" defaultValue={v('address')} className="input" /><span className="hint">Jamais montrée aux clients.</span></label>
         <label className="block"><span className="label">Interlocuteur</span><input name="contact_name" defaultValue={v('contact_name')} className="input" placeholder="Markin, Mia…" /></label>
         <label className="block"><span className="label">Contact (WhatsApp, WeChat, e-mail)</span><input name="contact" defaultValue={v('contact')} className="input" /><span className="hint">Jamais montré aux clients. Visible par l’importateur après acceptation.</span></label>
       </div>

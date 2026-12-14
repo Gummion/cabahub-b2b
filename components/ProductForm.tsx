@@ -3,8 +3,8 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import type { LinkInfo } from '@/app/actions/catalog';
 import type { PriceInput } from '@/lib/calc';
-import { PLATFORMS, quote, TRUST } from '@/lib/catalog-shared';
-import { bookmarkletHref, cleanImport, fromBookmarklet, ImportData, parseText, platformOf } from '@/lib/productParse';
+import { parseTiers, PLATFORMS, quote, TRUST } from '@/lib/catalog-shared';
+import { bookmarkletHref, cleanImport, fromBookmarklet, ImportData, parseText, platformOf, UNITS } from '@/lib/productParse';
 
 type Trip = { id: number; routeId: number; label: string; pricing: PriceInput; currency: string; arrive: string };
 type Route = { id: number; label: string; pricing: PriceInput; currency: string };
@@ -46,7 +46,18 @@ export function ProductForm({
   const [weight, setWeight] = useState<string>(p ? String(p.unit_weight_kg) : '1');
   const [moq, setMoq] = useState<string>(p ? String(p.moq_units) : '1');
   const [supplierId, setSupplierId] = useState<string>(String(p?.supplier_id ?? prefill?.supplierId ?? ''));
-  const [newSup, setNewSup] = useState<{ name: string; store: string; city: string; badges: string; platform: string } | null>(null);
+  const [newSup, setNewSup] = useState<{ name: string; store: string; city: string; badges: string; platform: string; address: string; country: string; kind: string } | null>(null);
+  const [supInfo, setSupInfo] = useState<Record<string, string> | null>(null);
+  const [description, setDescription] = useState<string>(p?.description ?? '');
+  const [category, setCategory] = useState<string>(p?.category ?? '');
+  const [video, setVideo] = useState<string>(p?.video_url ?? '');
+  const [tiersText, setTiersText] = useState<string>(((p?.price_tiers ?? []) as { min: number; price: number }[]).map((t) => `${t.min} : ${t.price}`).join('\n'));
+  const [variantsText, setVariantsText] = useState<string>(((p?.variants ?? []) as { name: string; values: string[] }[]).map((v) => `${v.name} : ${v.values.join(' | ')}`).join('\n'));
+  const [leadTime, setLeadTime] = useState<string>(p?.lead_time ?? '');
+  const [shipFrom, setShipFrom] = useState<string>(p?.ship_from ?? '');
+  const [pack, setPack] = useState<string>(p?.pack_info ?? '');
+  const [certs, setCerts] = useState<string>(p?.certifications ?? '');
+  const [stats, setStats] = useState<Record<string, string>>((p?.source_stats as Record<string, string>) ?? {});
   const [routeId, setRouteId] = useState<string>(String(p?.route_id ?? ''));
   const [tripId, setTripId] = useState<string>(String(p?.trip_id ?? ''));
   const [fee, setFee] = useState<string>(p?.payment_fee_pct != null ? String(p.payment_fee_pct) : '');
@@ -64,24 +75,41 @@ export function ProductForm({
     if (d.priceMax) setPriceMax(String(d.priceMax));
     if (d.currency && rates[d.currency]) setCur(d.currency);
     if (d.moq) setMoq(String(d.moq));
-    if (d.unit) setUnit(['kg', 'pièce', 'lot', 'carton', 'paire'].includes(d.unit) ? d.unit : 'pièce');
+    if (d.unit) setUnit(UNITS.includes(d.unit) ? d.unit : 'pièce');
+    if (d.unitWeightKg) setWeight(String(Math.round(d.unitWeightKg * 1000) / 1000));
     if (d.specs?.length) setSpecs(d.specs.join('\n'));
+    if (d.description) setDescription(d.description);
+    if (d.category) setCategory(d.category);
+    if (d.video) setVideo(d.video);
+    if (d.tiers?.length) setTiersText(d.tiers.map((t) => `${t.min} : ${t.price}`).join('\n'));
+    if (d.variants?.length) setVariantsText(d.variants.map((v) => `${v.name} : ${v.values.join(' | ')}`).join('\n'));
+    if (d.leadTime) setLeadTime(d.leadTime);
+    if (d.shipFrom) setShipFrom(d.shipFrom);
+    if (d.pack) setPack(d.pack);
+    if (d.certifications) setCerts(d.certifications);
+    if (d.stats && Object.keys(d.stats).length) setStats(d.stats);
     const s = d.supplier;
+    setSupInfo(s?.info && Object.keys(s.info).length ? s.info : null);
     const found = s && suppliers.find((x) => (s.store && x.store_url && norm(x.store_url) === norm(s.store)) || (s.name && norm(x.name) === norm(s.name)));
     if (found) {
       setSupplierId(String(found.id));
       setNewSup(null);
     } else if (s?.name || s?.store) {
       setSupplierId('');
-      setNewSup({ name: s.name ?? '', store: s.store ?? '', city: s.city ?? '', badges: s.badges ?? '', platform: d.platform ?? platformOf(d.url ?? '') });
+      setNewSup({ name: s.name ?? '', store: s.store ?? '', city: s.city ?? '', badges: s.badges ?? '', platform: d.platform ?? platformOf(d.url ?? ''), address: s.address ?? '', country: s.country ?? 'Chine', kind: s.kind ?? 'usine' });
     }
     const got = [
       d.title && 'nom',
       d.images?.length && `${d.images.length} photo(s)`,
-      d.price && 'prix',
+      d.price && (d.tiers?.length ? `${d.tiers.length} paliers de prix` : 'prix'),
       d.moq && 'minimum',
+      d.variants?.length && `${d.variants.length} variante(s)`,
+      d.video && 'vidéo',
+      d.unitWeightKg && d.unit !== 'kg' && 'poids',
+      d.leadTime && 'délai',
       s?.name && (found ? `fournisseur connu (${found.name})` : 'nouveau fournisseur'),
-      d.specs?.length && 'caractéristiques',
+      d.specs?.length && `${d.specs.length} caractéristiques`,
+      s?.info && Object.keys(s.info).length && `profil du fournisseur (${Object.keys(s.info).length} infos)`,
     ].filter(Boolean);
     const curWarn = d.currency && !rates[d.currency] ? ` Attention : la devise ${d.currency} n’existe pas dans vos devises, ajoutez-la (menu Devises) ou convertissez le prix.` : '';
     setMsg((got.length ? `${source} : ${got.join(', ')}. Vérifiez puis enregistrez.` : `${source} : rien n’a pu être lu, remplissez à la main.`) + curWarn);
@@ -107,12 +135,14 @@ export function ProductForm({
   const preview = useMemo(() => {
     if (!ctx || !Number(price)) return null;
     const pr = ctx.pricing;
-    const unitPriceRoute = (Number(price.replace(',', '.')) * (rates[cur] || pr.rateDa)) / pr.rateDa;
+    const tiersNow = parseTiers(tiersText);
+    const base = tiersNow.length ? Math.max(...tiersNow.map((t) => t.price)) : Number(price.replace(',', '.'));
+    const unitPriceRoute = (base * (rates[cur] || pr.rateDa)) / pr.rateDa;
     const c = {
       pricing: pr,
       routeCurrency: ctx.currency,
       priceCurrency: cur,
-      unitPrice: Number(price),
+      unitPrice: base,
       unitPriceRoute,
       priceRateDa: rates[cur] || pr.rateDa,
       feePct,
@@ -121,9 +151,11 @@ export function ProductForm({
       moq: Number(moq) || 1,
       step: 1,
       maxUnits: 9999,
+      tiers: parseTiers(tiersText),
     };
-    return { a: quote(c, Number(moq) || 1), b: quote(c, Math.max(Number(moq) || 1, 10)) };
-  }, [ctx, price, cur, rates, feePct, weight, unit, moq]);
+    const big = tiersNow.length > 1 ? tiersNow[tiersNow.length - 1].min : Math.max(Number(moq) || 1, 10);
+    return { a: quote(c, Number(moq) || 1), b: quote(c, Math.max(Number(moq) || 1, big)) };
+  }, [ctx, price, cur, rates, feePct, weight, unit, moq, tiersText]);
 
   const importLink = () =>
     start(async () => {
@@ -148,6 +180,8 @@ export function ProductForm({
       {p && <input type="hidden" name="id" value={p.id} />}
       {prefill?.requestId && <input type="hidden" name="request_id" value={prefill.requestId} />}
       {imgUrls.map((u) => <input key={u} type="hidden" name="image_url" value={u} />)}
+      <input type="hidden" name="source_stats" value={JSON.stringify(stats)} />
+      {supInfo && <input type="hidden" name="supplier_info_json" value={JSON.stringify(supInfo)} />}
       <div className="space-y-6">
         <section className="card space-y-4 p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -158,7 +192,8 @@ export function ProductForm({
             <div className="space-y-3 text-sm">
               <p>
                 <b>Le plus fiable pour Made-in-China, Alibaba, 1688 et les autres sites.</b> Le bouton lit la page déjà ouverte dans votre
-                navigateur (photos, prix, minimum, fournisseur, caractéristiques) et remplit cette fiche.
+                navigateur et remplit tout : photos, vidéo, prix et paliers, minimum, unité, poids, variantes, caractéristiques, délais, certificats et
+                profil complet du fournisseur. Le chinois est traduit en français.
               </p>
               <div className="flex flex-wrap items-center gap-3 rounded-xl bg-brand-50 p-4 ring-1 ring-brand-200">
                 <a
@@ -174,6 +209,10 @@ export function ProductForm({
                 </a>
                 <span className="text-xs text-brand-900">← glissez ce bouton dans la barre de favoris (une seule fois)</span>
               </div>
+              <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-900 ring-1 ring-amber-200">
+                Vous aviez déjà un bouton « Importer dans CabaHub » ? Supprimez-le de vos favoris et glissez celui-ci : c’est la dernière fois, les
+                améliorations suivantes arriveront toutes seules.
+              </p>
               <ol className="list-decimal space-y-1 pl-5 text-ink-soft">
                 <li>Affichez la barre de favoris : Ctrl+Maj+B (Cmd+Maj+B sur Mac).</li>
                 <li>Glissez le bouton bleu dans cette barre.</li>
@@ -217,16 +256,35 @@ export function ProductForm({
             <input name="title" required value={title} onChange={(e) => setTitle(e.target.value)} className="input" />
             <span className="hint">Traduisez le nom si besoin : c’est ce que le client lit en premier.</span>
           </label>
-          <label className="block"><span className="label">Catégorie</span><input name="category" defaultValue={p?.category ?? ''} className="input" placeholder="Compléments alimentaires" list="cats" /></label>
+          <label className="block"><span className="label">Catégorie</span><input name="category" value={category} onChange={(e) => setCategory(e.target.value)} className="input" placeholder="Compléments alimentaires" list="cats" /></label>
           <datalist id="cats">
             <option value="Compléments alimentaires" /><option value="Cosmétiques" /><option value="Vêtements" /><option value="Téléphones et électronique" />
             <option value="Pièces auto" /><option value="Maison" /><option value="Matières premières" />
           </datalist>
-          <label className="block"><span className="label">Description (ce que le client doit savoir)</span><textarea name="description" rows={5} defaultValue={p?.description ?? ''} className="input" placeholder="Usage, qualité, conditionnement, conservation…" /></label>
+          <label className="block"><span className="label">Description (ce que le client doit savoir)</span><textarea name="description" rows={5} value={description} onChange={(e) => setDescription(e.target.value)} className="input" placeholder="Usage, qualité, conditionnement, conservation…" /></label>
           <label className="block">
             <span className="label">Caractéristiques (une par ligne : Nom : valeur)</span>
-            <textarea name="specs" rows={5} value={specs} onChange={(e) => setSpecs(e.target.value)} className="input font-mono text-xs" placeholder={'Pureté : 98 %\nConservation : plus de 12 mois\nConditionnement : sachet de 1 kg étiqueté'} />
+            <textarea name="specs" rows={6} value={specs} onChange={(e) => setSpecs(e.target.value)} className="input font-mono text-xs" placeholder={'Pureté : 98 %\nConservation : plus de 12 mois\nConditionnement : sachet de 1 kg étiqueté'} />
           </label>
+          <label className="block">
+            <span className="label">Variantes au choix du client (une ligne par option : Nom : choix 1 | choix 2)</span>
+            <textarea name="variants" rows={3} value={variantsText} onChange={(e) => setVariantsText(e.target.value)} className="input font-mono text-xs" placeholder={'Couleur : Noir | Blanc | Or\nTaille : S | M | L'} />
+            <span className="hint">Le client choisit dans une liste en commandant. Retirez les choix que vous ne voulez pas proposer.</span>
+          </label>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="block"><span className="label">Vidéo du produit (lien .mp4)</span><input name="video_url" value={video} onChange={(e) => setVideo(e.target.value)} type="url" className="input" placeholder="facultatif" /><span className="hint">Diffusée via CabaHub : le client ne voit pas le site d’origine.</span></label>
+            <label className="block"><span className="label">Certificats et conformité</span><textarea name="certifications" rows={2} value={certs} onChange={(e) => setCerts(e.target.value)} className="input text-xs" placeholder="CE, ISO 9001, COA par lot…" /></label>
+          </div>
+          {Object.keys(stats).length > 0 && (
+            <div className="rounded-lg bg-slate-50 p-3 text-xs ring-1 ring-slate-200">
+              <div className="mb-1 font-semibold">Chiffres relevés sur {PLATFORMS[platformOf(url)] ?? 'le site'} (affichés au client sans citer le site)</div>
+              <div className="flex flex-wrap gap-2">
+                {Object.entries(stats).map(([k, v]) => (
+                  <span key={k} className="rounded-full bg-white px-2 py-0.5 ring-1 ring-slate-200">{k} : <b>{v}</b> <button type="button" onClick={() => setStats(Object.fromEntries(Object.entries(stats).filter(([x]) => x !== k)))} className="text-red-600" aria-label="Retirer">×</button></span>
+                ))}
+              </div>
+            </div>
+          )}
           <div>
             <span className="label">Photos</span>
             {imgUrls.length > 0 && (
@@ -268,10 +326,16 @@ export function ProductForm({
                 <label className="block sm:col-span-2"><span className="label">Société</span><input name="new_supplier_name" value={newSup.name} onChange={(e) => setNewSup({ ...newSup, name: e.target.value })} className="input" /></label>
                 <label className="block"><span className="label">Boutique</span><input name="new_supplier_store" value={newSup.store} onChange={(e) => setNewSup({ ...newSup, store: e.target.value })} className="input" /></label>
                 <label className="block"><span className="label">Ville / province</span><input name="new_supplier_city" value={newSup.city} onChange={(e) => setNewSup({ ...newSup, city: e.target.value })} className="input" /></label>
+                <label className="block sm:col-span-2"><span className="label">Adresse</span><input name="new_supplier_address" value={newSup.address} onChange={(e) => setNewSup({ ...newSup, address: e.target.value })} className="input" /></label>
+                <label className="block"><span className="label">Pays</span><input name="new_supplier_country" value={newSup.country} onChange={(e) => setNewSup({ ...newSup, country: e.target.value })} className="input" /></label>
+                <label className="block"><span className="label">Type</span>
+                  <select name="new_supplier_kind" value={newSup.kind} onChange={(e) => setNewSup({ ...newSup, kind: e.target.value })} className="input"><option value="usine">Usine / fabricant</option><option value="negoce">Société de négoce</option><option value="grossiste">Grossiste / marché</option></select>
+                </label>
               </div>
               <input type="hidden" name="new_supplier_platform" value={newSup.platform} />
               <input type="hidden" name="new_supplier_badges" value={newSup.badges} />
               {newSup.badges && <div className="text-xs text-ink-soft">Badges sur {PLATFORMS[newSup.platform] ?? newSup.platform} : {newSup.badges}</div>}
+              {supInfo && <SupplierInfo info={supInfo} />}
               <button type="button" onClick={() => setNewSup(null)} className="btn-ghost btn-sm">Choisir plutôt un fournisseur existant</button>
             </div>
           ) : (
@@ -284,6 +348,7 @@ export function ProductForm({
                 ))}
               </select>
               {sup && !sup.validated && <span className="hint block text-amber-700">Fiche à valider avant de publier le produit.</span>}
+              {supInfo && <span className="mt-2 block"><SupplierInfo info={supInfo} note="Ces informations complèteront la fiche du fournisseur." /></span>}
             </label>
           )}
           <div className="grid gap-4 sm:grid-cols-3">
@@ -291,13 +356,25 @@ export function ProductForm({
             <label className="block"><span className="label">Prix maximum (fourchette)</span><input name="price_max" value={priceMax} onChange={(e) => setPriceMax(e.target.value)} inputMode="decimal" className="input" placeholder="facultatif" /></label>
             <label className="block"><span className="label">Devise</span><select name="price_currency" value={cur} onChange={(e) => setCur(e.target.value)} className="input">{Object.keys(rates).map((c) => <option key={c}>{c}</option>)}</select></label>
             <label className="block"><span className="label">Unité vendue</span>
-              <select name="unit_label" value={unit} onChange={(e) => setUnit(e.target.value)} className="input"><option value="kg">kg</option><option value="pièce">pièce</option><option value="lot">lot</option><option value="carton">carton</option><option value="paire">paire</option></select>
+              <select name="unit_label" value={unit} onChange={(e) => setUnit(e.target.value)} className="input">{UNITS.map((x) => <option key={x} value={x}>{x}</option>)}</select>
             </label>
             <label className="block"><span className="label">Poids d’une unité emballée (kg)</span><input name="unit_weight_kg" value={weight} onChange={(e) => setWeight(e.target.value)} inputMode="decimal" className="input" /><span className="hint">Sert au transport.</span></label>
             <label className="block"><span className="label">Minimum par commande</span><input name="moq_units" value={moq} onChange={(e) => setMoq(e.target.value)} inputMode="numeric" className="input" /></label>
             <label className="block"><span className="label">Par multiples de</span><input name="step_units" defaultValue={p?.step_units ?? 1} inputMode="numeric" className="input" /></label>
             <label className="block"><span className="label">Stock maximum</span><input name="max_units" defaultValue={p?.max_units ?? ''} inputMode="numeric" className="input" placeholder="illimité" /></label>
             <label className="block"><span className="label">Frais de paiement (%)</span><input name="payment_fee_pct" value={fee} onChange={(e) => setFee(e.target.value)} inputMode="decimal" className="input" placeholder={String(sup ? sup.card_fee_pct : defaultFee)} /></label>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="block">
+              <span className="label">Prix dégressifs (une ligne : à partir de quantité : prix)</span>
+              <textarea name="price_tiers" rows={3} value={tiersText} onChange={(e) => setTiersText(e.target.value)} className="input font-mono text-xs" placeholder={'100 : 4.50\n1000 : 4.20'} />
+              <span className="hint">Le client voit le prix baisser selon sa quantité. Laissez vide pour un prix unique.</span>
+            </label>
+            <div className="space-y-3">
+              <label className="block"><span className="label">Délai du fournisseur</span><input name="lead_time" value={leadTime} onChange={(e) => setLeadTime(e.target.value)} className="input" placeholder="Expédié sous 7 jours" /></label>
+              <label className="block"><span className="label">Expédié depuis</span><input name="ship_from" value={shipFrom} onChange={(e) => setShipFrom(e.target.value)} className="input" placeholder="Shenzhen, Guangdong" /></label>
+              <label className="block"><span className="label">Colis d’une unité</span><input name="pack_info" value={pack} onChange={(e) => setPack(e.target.value)} className="input" placeholder="20 × 9 × 6 cm, 480 g" /></label>
+            </div>
           </div>
         </section>
 
@@ -358,5 +435,19 @@ export function ProductForm({
         </div>
       </aside>
     </form>
+  );
+}
+
+function SupplierInfo({ info, note }: { info: Record<string, string>; note?: string }) {
+  return (
+    <details className="rounded-lg bg-white p-3 text-xs ring-1 ring-slate-200" open>
+      <summary className="cursor-pointer font-semibold">Profil relevé sur la plateforme ({Object.keys(info).length} informations)</summary>
+      {note && <p className="mt-1 text-ink-soft">{note}</p>}
+      <dl className="mt-2 grid gap-x-4 gap-y-1 sm:grid-cols-2">
+        {Object.entries(info).map(([k, v]) => (
+          <div key={k} className="flex gap-2"><dt className="shrink-0 text-ink-soft">{k} :</dt><dd className="font-medium">{v}</dd></div>
+        ))}
+      </dl>
+    </details>
   );
 }

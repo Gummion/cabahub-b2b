@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { PublicFooter, PublicHeader } from '@/components/brand';
 import { ProductCard } from '@/components/ProductCard';
 import { getUser } from '@/lib/auth';
-import { catalogCards, publicSuppliers, TRUST } from '@/lib/catalog';
+import { catalogCards, publicSupplierFacts, publicSuppliers, TRUST } from '@/lib/catalog';
 import { d } from '@/lib/format';
 
 export const dynamic = 'force-dynamic';
@@ -67,6 +67,16 @@ export default async function SupplierStore({ params }: { params: Promise<{ id: 
               <p className="mt-3 text-xs text-ink-soft">{t.desc}</p>
               <p className="mt-1 text-xs text-ink-soft">Avec CabaHub depuis le {d(s.created_at)}.</p>
             </div>
+            {publicSupplierFacts(s.source_info).length > 0 && (
+              <div className="card p-5">
+                <h3 className="font-semibold">Profil de l’entreprise</h3>
+                <dl className="mt-3 space-y-1.5 text-sm">
+                  {publicSupplierFacts(s.source_info).map(([k, v]) => (
+                    <div key={k} className="flex justify-between gap-3"><dt className="text-ink-soft">{k}</dt><dd className="text-right font-medium">{v}</dd></div>
+                  ))}
+                </dl>
+              </div>
+            )}
             {s.public_note && (
               <div className="card p-5">
                 <h3 className="font-semibold">L’avis de CabaHub</h3>

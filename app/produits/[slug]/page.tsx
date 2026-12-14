@@ -7,16 +7,16 @@ import { ProductCard } from '@/components/ProductCard';
 import { ProductGallery } from '@/components/ProductGallery';
 import { ProductOrderForm } from '@/components/ProductOrderForm';
 import { Flash } from '@/components/ui';
-import { getUser } from '@/lib/auth';
-import { catalogCards, PAY_METHODS, parseSpecs, PRODUCT_SELECT, productContext, quote, TRUST } from '@/lib/catalog';
+import { getUser, isAdmin } from '@/lib/auth';
+import { catalogCards, PAY_METHODS, parseSpecs, PRODUCT_SELECT, productContext, publicSupplierFacts, quote, TRUST } from '@/lib/catalog';
 import { one } from '@/lib/db';
 import { d, n } from '@/lib/format';
 import { WILAYAS } from '@/lib/wilayas';
 
 export const dynamic = 'force-dynamic';
 
-async function load(slug: string) {
-  return one(`${PRODUCT_SELECT} WHERE p.slug = $1 AND p.status IN ('published','archived')`, [slug]);
+async function load(slug: string, preview = false) {
+  return one(`${PRODUCT_SELECT} WHERE p.slug = $1 AND (p.status IN ('published','archived') OR $2)`, [slug, preview]);
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
@@ -38,10 +38,18 @@ const Check = ({ ok, children }: { ok: boolean; children: React.ReactNode }) => 
 
 export default async function ProductPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<Record<string, string>> }) {
   const [{ slug }, sp] = await Promise.all([params, searchParams]);
-  const p = await load(slug);
-  if (!p || p.trust_level === 'bloque') notFound();
-  const [ctx, user] = await Promise.all([productContext(p), getUser()]);
-  const { trip, supplier, stats, calc, open } = ctx;
+  const user = await getUser();
+  const admin = isAdmin(user);
+  const p = await load(slug, admin);
+  if (!p || (p.trust_level === 'bloque' && !admin)) notFound();
+  const ctx = await productContext(p);
+  const preview = p.status !== 'published' || !p.supplier_validated;
+  const tiers = ctx.calc?.tiers?.length ? ctx.calc.tiers.filter((x) => x.min >= (ctx.calc?.moq ?? 1) || x === ctx.calc!.tiers![0]) : [];
+  const variants = ((p.variants ?? []) as { name: string; values: string[] }[]).filter((v) => v.values?.length);
+  const stats = (p.source_stats ?? {}) as Record<string, string>;
+  const facts = publicSupplierFacts(ctx.supplier?.source_info);
+  const certs = (p.certifications ?? '').split('\n').map((x: string) => x.trim()).filter(Boolean);
+  const { trip, supplier, calc, open } = ctx;
   const delivery = 'deliveryDate' in ctx ? ctx.deliveryDate : null;
   const t = TRUST[supplier?.trust_level ?? 'nouveau'];
   const specs = parseSpecs(p.specs);
@@ -54,6 +62,13 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
 
   return (
     <div className="min-h-screen bg-slate-50 pb-24 lg:pb-0">
+      {preview && admin && (
+        <div className="bg-amber-500 px-4 py-2 text-center text-sm font-semibold text-white">
+          Aperçu administrateur : {p.status !== 'published' ? 'produit en brouillon' : 'fournisseur à valider'}, invisible pour les clients.{' '}
+          <Link href={`/admin/produits/${p.id}`} className="underline">Modifier le produit</Link>
+          {!p.supplier_validated && p.supplier_id && <> · <Link href={`/admin/fournisseurs/${p.supplier_id}`} className="underline">Valider le fournisseur</Link></>}
+        </div>
+      )}
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
           <Link href="/"><Logo className="h-10" /></Link>
@@ -68,7 +83,12 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
         <nav className="mb-4 text-xs text-ink-soft"><Link href="/produits" className="hover:underline">Produits</Link>{p.category && <> › {p.category}</>}</nav>
         <div className="grid gap-8 lg:grid-cols-[1fr_440px] lg:items-start">
             <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:col-start-1 lg:row-start-1">
-              <ProductGallery images={p.images ?? []} title={p.title} />
+              <div>
+                <ProductGallery images={p.images ?? []} title={p.title} />
+                {p.video_url && (
+                  <video controls preload="metadata" playsInline className="mt-3 w-full rounded-xl bg-black ring-1 ring-slate-200" src={`/api/produits/${p.id}/video`} poster={p.images?.[0] ? `/api/img/${p.images[0]}` : undefined} />
+                )}
+              </div>
               <div>
                 {p.category && <div className="text-sm font-medium text-brand-600">{p.category}</div>}
                 <h1 className="mt-1 text-2xl font-extrabold leading-tight sm:text-3xl">{p.title}</h1>
@@ -83,7 +103,35 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
                   {delivery && <span className="rounded-full bg-emerald-50 px-3 py-1 text-emerald-800 ring-1 ring-emerald-200">🚚 Livré en Algérie le {d(delivery)}</span>}
                   {supplier && <span className="rounded-full bg-brand-50 px-3 py-1 text-brand-700 ring-1 ring-brand-200">✓ {t.short}</span>}
                   {calc && <span className="rounded-full bg-slate-100 px-3 py-1 text-slate-700 ring-1 ring-slate-200">Dès {calc.moq} {p.unit_label}</span>}
+                  {stats['Ventes'] && <span className="rounded-full bg-orange-50 px-3 py-1 text-orange-800 ring-1 ring-orange-200">🔥 {stats['Ventes']}</span>}
+                  {stats['Note du produit'] && <span className="rounded-full bg-yellow-50 px-3 py-1 text-yellow-800 ring-1 ring-yellow-200">★ {stats['Note du produit']}{stats['Avis'] ? ` (${stats['Avis']} avis)` : ''}</span>}
                 </div>
+                {tiers.length > 1 && calc && (
+                  <div className="mt-4 overflow-hidden rounded-xl ring-1 ring-slate-200">
+                    <div className="bg-slate-100 px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-ink-soft">Plus vous commandez, moins vous payez</div>
+                    <div className="grid grid-cols-2 divide-x divide-slate-200 bg-white sm:grid-cols-3">
+                      {tiers.slice(0, 6).map((x) => {
+                        const qq = Math.max(x.min, calc.moq);
+                        return (
+                          <div key={x.min} className="px-3 py-2">
+                            <div className="text-xs text-ink-soft">dès {n(qq)} {p.unit_label}</div>
+                            <div className="font-bold text-brand-700">{n(quote(calc, qq).perUnit)} DA<span className="text-xs font-normal text-ink-soft">/{p.unit_label}</span></div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+                {variants.length > 0 && (
+                  <div className="mt-4 space-y-2">
+                    {variants.map((v) => (
+                      <div key={v.name}>
+                        <div className="text-xs font-semibold text-ink-soft">{v.name}</div>
+                        <div className="mt-1 flex flex-wrap gap-1.5">{v.values.map((x) => <span key={x} className="rounded-lg bg-white px-2.5 py-1 text-xs ring-1 ring-slate-200">{x}</span>)}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
                 {trip && open && (
                   <p className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">
                     ⏳ Commandes ouvertes jusqu’au <b>{d(trip.order_deadline)}</b> · plus que <b>{calc?.maxUnits} {p.unit_label}</b> sur ce départ.
@@ -112,6 +160,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
                   deliveryDate={delivery ? `le ${d(delivery)}` : 'à l’arrivée du prochain départ'}
                   defaults={defaults}
                   initialQty={ref}
+                  variants={variants}
                 />
               ) : (
                 <div>
@@ -168,8 +217,15 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
                     <Check ok={supplier.hotel_delivery}>Livraison directe à l’importateur{supplier.hotel_delivery_days ? ` en ${supplier.hotel_delivery_days} jours` : ''}</Check>
                   </ul>
                 )}
-                {stats && (stats.delivered > 0 || stats.rating) && (
-                  <p className="mt-3 text-sm"><b>{stats.delivered}</b> commande(s) livrée(s) via CabaHub{stats.rating ? <> · note <b>{stats.rating} / 5</b></> : null}</p>
+                {ctx.stats && (ctx.stats.delivered > 0 || ctx.stats.rating) && (
+                  <p className="mt-3 text-sm"><b>{ctx.stats.delivered}</b> commande(s) livrée(s) via CabaHub{ctx.stats.rating ? <> · note <b>{ctx.stats.rating} / 5</b></> : null}</p>
+                )}
+                {facts.length > 0 && (
+                  <dl className="mt-3 space-y-1 border-t border-slate-100 pt-3 text-xs">
+                    {facts.map(([k, v]) => (
+                      <div key={k} className="flex justify-between gap-3"><dt className="text-ink-soft">{k}</dt><dd className="text-right font-medium">{v}</dd></div>
+                    ))}
+                  </dl>
                 )}
                 {supplier?.public_note && <blockquote className="mt-3 rounded-lg bg-slate-50 p-3 text-sm italic">« {supplier.public_note} » <span className="not-italic text-ink-soft">L’équipe CabaHub</span></blockquote>}
               </div>
@@ -186,6 +242,21 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
                 )}
               </div>
             </section>
+
+            {(p.lead_time || p.ship_from || p.pack_info || certs.length > 0) && (
+              <section className="card grid gap-4 p-6 sm:grid-cols-2">
+                {[
+                  ['⏱️', 'Préparation chez le fournisseur', p.lead_time],
+                  ['📍', 'Expédié depuis', p.ship_from],
+                  ['📦', 'Colis d’une unité', p.pack_info],
+                ].filter((x) => x[2]).map(([i, k, v]) => (
+                  <div key={k} className="flex gap-3"><span className="text-xl">{i}</span><div><div className="text-xs font-semibold uppercase tracking-wide text-ink-soft">{k}</div><div className="text-sm font-medium">{v}</div></div></div>
+                ))}
+                {certs.length > 0 && (
+                  <div className="flex gap-3 sm:col-span-2"><span className="text-xl">🏅</span><div><div className="text-xs font-semibold uppercase tracking-wide text-ink-soft">Certificats et conformité</div><ul className="text-sm font-medium">{certs.map((c: string) => <li key={c}>{c}</li>)}</ul></div></div>
+                )}
+              </section>
+            )}
 
             {(p.description || specs.length > 0) && (
               <section className="card p-6">

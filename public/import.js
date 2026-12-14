@@ -17,7 +17,7 @@
   function num(s) {
     if (s == null) return undefined;
     if (typeof s === 'number') return isFinite(s) && s > 0 ? s : undefined;
-    s = String(s).replace(/[\s  ]/g, '');
+    s = String(s).replace(/[^\d.,]/g, '');
     // 1.234,56 / 1,234.56 / 2,60 / 1 000
     if (/,\d{1,2}$/.test(s)) s = s.replace(/\./g, '').replace(',', '.');
     else s = s.replace(/,/g, '');
@@ -83,7 +83,8 @@
     if (tiers.length < 2) tiers = [];
     var prices = cp.map(function (x) { return num(x.price); }).filter(Boolean);
     var price = minP || (prices.length ? Math.min.apply(null, prices) : undefined);
-    var priceMax = maxP && maxP !== price ? maxP : (prices.length && Math.max.apply(null, prices) !== price ? Math.max.apply(null, prices) : undefined);
+    var hi = Math.max.apply(null, [maxP || 0].concat(prices));
+    var priceMax = hi && hi !== price ? hi : undefined;
     // Variantes : chaque niveau de « specAttrs » (séparé par >) et son nom retrouvé dans les attributs.
     var levels = [];
     (tm.skuMap || []).forEach(function (s) {
@@ -98,7 +99,8 @@
     var info = (pack.pieceWeightScale && pack.pieceWeightScale.pieceWeightScaleInfo && pack.pieceWeightScale.pieceWeightScaleInfo[0]) || null;
     var shop = T.shopInfo || {}, rate = T.rateInfo || {}, seller = G.sellerModel || {};
     var sold = '';
-    (T.scrollInfo || []).forEach(function (x) { if (/全网销量|已售/.test(x.prefix || '') && !sold) sold = (x.text || '') + ' ' + (x.suffix || ''); });
+    (T.scrollInfo || []).forEach(function (x) { if (/全网销量/.test(x.prefix || '') && x.text) sold = x.text + ' vendus (toutes plateformes)'; });
+    if (!sold) (T.scrollInfo || []).forEach(function (x) { if (/已售/.test(x.prefix || '') && x.text && !sold) sold = x.text + ' vendus'; });
     var bodyT = d.body.innerText || '';
     var years = (bodyT.match(/入驻\s*(\d+)\s*年/) || [])[1];
     var loc = ship.location || '';
@@ -186,7 +188,7 @@
         businessType: bt,
         years: num(s.companyJoinYears),
         rating: num(sr.averageStar),
-        reviews: (function () { var m = (txt(q('[class*=rating]')) || '').match(/\((\d+)\)/); return m ? Number(m[1]) : undefined; })(),
+        reviews: (function () { var m = (d.body.innerText || '').match(/\d[.,]\d\s*\/\s*5\s*\((\d+)\)/); return m ? Number(m[1]) : undefined; })(),
         responseTime: s.responseTimeText,
         onTimeRate: s.supplierOnTimeDeliveryRate,
         orders6m: s.tradeHalfYear && s.tradeHalfYear.ordCnt6m,
@@ -304,7 +306,7 @@
     var pm = bodyT.match(/(US\s?\$|\$\s?US|\$|€|¥)\s?([\d.,]+)(?:\s*[-~]\s*(?:US\s?\$|\$|€|¥)?\s?([\d.,]+))?/);
     return {
       title: prod.name || meta('og:title') || txt(q('h1')) || d.title,
-      description: prod.description || meta('og:description') || meta('description'),
+      description: htmlDecode(prod.description || meta('og:description') || meta('description') || '').replace(/^.*(alibaba\.com|made-in-china\.com|1688\.com).*$/i, ''),
       price: num(o.lowPrice || o.price) || (pm ? num(pm[2]) : undefined),
       priceMax: num(o.highPrice) || (pm ? num(pm[3]) : undefined),
       currency: o.priceCurrency || (pm ? (/€/.test(pm[1]) ? 'EUR' : /¥/.test(pm[1]) ? 'CNY' : 'USD') : undefined),
@@ -340,7 +342,7 @@
   function applyMap(o, map, key) {
     if (typeof o === 'string') return map[o] || o;
     if (Array.isArray(o)) return o.map(function (x) { return applyMap(x, map); });
-    if (o && typeof o === 'object') { var r = {}; for (var k in o) r[k] = (k === 'images' || k === 'video' || k === 'store' || k === 'url' || k === 'unitRaw' || k === 'titleOriginal') ? o[k] : applyMap(o[k], map, k); return r; }
+    if (o && typeof o === 'object') { var r = {}; for (var k in o) r[k] = (k === 'images' || k === 'video' || k === 'store' || k === 'url' || k === 'unit' || k === 'unitRaw' || k === 'titleOriginal') ? o[k] : applyMap(o[k], map, k); return r; }
     return o;
   }
 
