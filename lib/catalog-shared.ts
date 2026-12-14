@@ -139,6 +139,7 @@ const PUBLIC_FACTS = [
   'Acheteurs qui reviennent',
   'Délai moyen',
   'Principaux marchés',
+  'Contrôle qualité',
   'OEM',
 ];
 export function publicSupplierFacts(info: Record<string, string> | null | undefined): [string, string][] {

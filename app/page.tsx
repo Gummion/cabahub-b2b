@@ -31,8 +31,11 @@ export default async function Home() {
                 achat pour vous, avec un prix fixe affiché avant de commander et un suivi à chaque étape.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
-                <Link href="#voyages" className="btn-primary px-6 py-3 text-base">
-                  Voir les prochains voyages
+                <Link href="#produits" className="btn-primary px-6 py-3 text-base">
+                  Voir les produits
+                </Link>
+                <Link href="#voyages" className="btn-secondary px-6 py-3 text-base">
+                  Prochains voyages
                 </Link>
                 <Link href="/inscription?role=importer" className="btn-secondary px-6 py-3 text-base">
                   Je voyage, je deviens importateur
@@ -53,6 +56,31 @@ export default async function Home() {
         </section>
 
         <RatesTicker rates={routes.map((r) => ({ id: r.id, from: r.origin_city, to: r.dest_city, price: n(r.client_rate_da) }))} />
+
+        <section id="produits" className="border-b border-slate-200 bg-white">
+          <div className="mx-auto max-w-6xl scroll-mt-20 px-4 py-12">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <span className="text-xs font-bold uppercase tracking-wider text-brand-600">Sélectionnés et vérifiés par CabaHub</span>
+                <h2 className="mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl">Produits prêts à commander</h2>
+                <p className="muted mt-1">Prix tout compris livré en Algérie, fournisseur vérifié, commande sans compte.</p>
+              </div>
+              <div className="flex gap-2">
+                <Link href="/demander" className="btn-secondary">Envoyer un lien</Link>
+                <Link href="/produits" className="btn-primary">Tous les produits</Link>
+              </div>
+            </div>
+            {products.length === 0 ? (
+              <div className="card mt-6 p-8 text-center muted">
+                Les premiers produits arrivent. Vous avez vu un produit en Chine ? <Link href="/demander" className="link">Envoyez-nous le lien</Link> : nous vérifions le fournisseur et vous donnons le prix livré.
+              </div>
+            ) : (
+              <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                {products.slice(0, 8).map((c) => <ProductCard key={c.slug} p={c} />)}
+              </div>
+            )}
+          </div>
+        </section>
 
         <section id="voyages" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-12">
           <div className="flex flex-wrap items-end justify-between gap-3">
@@ -75,27 +103,6 @@ export default async function Home() {
             </div>
           )}
         </section>
-
-        {products.length > 0 && (
-          <section className="border-y border-slate-200 bg-white">
-            <div className="mx-auto max-w-6xl px-4 py-12">
-              <div className="flex flex-wrap items-end justify-between gap-3">
-                <div>
-                  <span className="text-xs font-bold uppercase tracking-wider text-brand-600">Sélectionnés et vérifiés par CabaHub</span>
-                  <h2 className="mt-1 text-3xl font-extrabold tracking-tight">Produits prêts à commander</h2>
-                  <p className="muted mt-1">Prix tout compris livré en Algérie, date de livraison connue. Vous n’avez rien à chercher.</p>
-                </div>
-                <div className="flex gap-2">
-                  <Link href="/demander" className="btn-secondary">Envoyer un lien</Link>
-                  <Link href="/produits" className="btn-primary">Tous les produits</Link>
-                </div>
-              </div>
-              <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                {products.slice(0, 8).map((c) => <ProductCard key={c.slug} p={c} />)}
-              </div>
-            </div>
-          </section>
-        )}
 
         <section id="comment" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-14">
           <h2 className="text-2xl font-bold tracking-tight">Comment ça marche</h2>

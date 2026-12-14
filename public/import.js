@@ -202,6 +202,52 @@
   }
 
   /* ---------- Made-in-China ---------- */
+  // Profil : libellés « .sr-comProfile-label » suivis de leur valeur (dt/dd ou div/div), sur la fiche produit ou sur company_info.html.
+  function micProfile(root) {
+    var prof = {};
+    qa('.sr-comProfile-label, .info-label-txt', root).forEach(function (l) {
+      var v = l.nextElementSibling || (l.parentElement && l.parentElement.nextElementSibling);
+      var k = txt(l).replace(/[:：]\s*$/, '');
+      var val = v ? txt(v) : '';
+      if (k && val && k.length < 70 && !prof[k]) prof[k] = val;
+    });
+    qa('tr', root).forEach(function (tr) {
+      var c = tr.querySelectorAll('th,td');
+      if (c.length >= 2) { var k = txt(c[0]).replace(/[:：]\s*$/, ''); if (/audit/i.test(k) && !prof[k]) prof[k] = txt(c[1]).split(/V[ée]rifi/)[0].trim(); }
+    });
+    return prof;
+  }
+  function micSupplier(prof) {
+    var pick = function (re) { for (var k in prof) if (re.test(k)) return prof[k]; return undefined; };
+    var addr = pick(/^Adresse|^Address/i);
+    var parts = (addr || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+    if (parts.length && /china|chine/i.test(parts[parts.length - 1])) parts.pop();
+    var bt = pick(/Type d.Entreprise|Business Type/i) || '';
+    var auditK = Object.keys(prof).filter(function (k) { return /audit/i.test(k); })[0];
+    var auditV = auditK ? (prof[auditK].match(/[A-Z]{2,}-[A-Z0-9-]+/) || [])[0] : undefined;
+    var auditor = auditK ? (auditK.match(/^([A-ZÜ]{2,}[\w Ü]*?)\s+(?:Rapport|Audit|Report)/) || [])[1] : undefined;
+    return {
+      address: addr,
+      city: parts.length >= 2 ? parts.slice(-2).join(', ') : parts[0],
+      businessType: bt || undefined,
+      kind: /fabricant|manufactur|usine|factory/i.test(bt) ? 'usine' : bt ? 'negoce' : undefined,
+      audit: auditV ? (auditor ? auditor + ' · ' : '') + auditV : undefined,
+      payment: pick(/Conditions de Paiement|Payment Terms/i),
+      incoterms: pick(/Incoterms/i),
+      leadTime: pick(/Délai Moyen|Lead Time/i),
+      port: pick(/Port le plus|Nearest Port/i),
+      mainProducts: pick(/Produits Principaux|Main Products/i),
+      markets: pick(/Principaux Marchés|Main Markets/i),
+      founded: pick(/Année de Création|Year of Establishment/i),
+      exportYear: pick(/Année d.Exportation|Export Year/i),
+      employees: pick(/^Nombre d.Employés$|Number of Employees/i),
+      area: pick(/Surface de l.Usine|Factory Size/i),
+      capital: pick(/Capital Social|Registered Capital/i),
+      oem: pick(/Service OEM|OEM/i),
+      repeatRate: pick(/Répéter le choix|Repeat Buyers/i),
+      qc: pick(/Type d.inspection|Inspecteurs AQ/i),
+    };
+  }
   function fromMic() {
     var h1 = q('h1');
     if (!h1 || !/made-in-china/.test(L.hostname)) return null;
@@ -232,8 +278,7 @@
     if (!price && prod.offers) { var o = [].concat(prod.offers)[0]; price = num(o.lowPrice || o.price); priceMax = num(o.highPrice); cur = o.priceCurrency || cur; }
     var specs = dlPairs(q('.product-attrs-list') || d, 'dt.product-attrs-label');
     // Profil fournisseur : Type d'entreprise, adresse, paiement, incoterms, délai, port, produits, marchés…
-    var prof = {};
-    dlPairs(d, 'dt.sr-comProfile-label').forEach(function (kv) { prof[kv[0]] = kv[1]; });
+    var prof = micProfile(d);
     var pick = function (re) { for (var k in prof) if (re.test(k)) return prof[k]; return undefined; };
     var addr = pick(/^Adresse|^Address/i);
     var parts = (addr || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
@@ -244,6 +289,10 @@
     var citxt = txt(ci);
     var rating = (citxt.match(/(\d[.,]\d)\s*\(\s*(\d+)/) || []);
     var bodyT = d.body.innerText || '';
+    var head = txt(q('.sr-linkTo-comInfo')) || citxt;
+    if (!rating[1]) { var ev = head.match(/(?:Évaluation|Rating)\s*(\d[.,]\d)/i); if (ev) rating = [ev[0], ev[1]]; }
+    var since = (head.match(/(?:Depuis|Since)\s*(\d{4})/i) || [])[1];
+    var tipCity = txt(q('.company-location .tip')) || '';
     var audit = (bodyT.match(/identifiant\s*"?([A-Z]{2,}-[A-Z0-9-]+)"?/i) || bodyT.match(/ID\s*"?(MIC-[A-Z0-9-]+)/i) || [])[1];
     var auditor = (bodyT.match(/audité par\s+([A-ZÜ][\wÜ ]+?)[.,]/i) || bodyT.match(/audited by\s+([A-ZÜ][\wÜ ]+?)[.,]/i) || [])[1];
     var badges = qa('.sr-com-info-container img[alt], .sr-com-info-container .tip-con').map(function (e) { return e.getAttribute('alt') || txt(e).split(/Depuis|Since/)[0]; })
@@ -251,11 +300,14 @@
     var hl = q('.highlight-view-pc');
     var highlights = hl ? (hl.innerText || '').split('\n').map(function (x) { return x.trim(); }).filter(function (x) { return x && !/^Points forts|^Product Highlights/i.test(x); }).join('\n') : '';
     var crumbs = bc && bc.itemListElement ? bc.itemListElement.map(function (x) { return x.name; }) : [];
-    var years = num((txt(q('.member-years', ci)) || '').replace(/[^\d]/g, ''));
+    var years = num((txt(q('.member-years', ci)) || '').replace(/[^\d]/g, '')) || (since ? Math.max(1, new Date().getFullYear() - Number(since)) : undefined);
+    var tags = (head.match(/(Fournisseur Audité|Importateurs et exportateurs|Choix des acheteurs très fidèles|Livraison Rapide|MOQ bas|Fabricant|Usine)/g) || []);
+    badges = badges.concat(tags);
+    if (!city && tipCity) city = tipCity.replace(/,\s*Chine$|,\s*China$/i, '');
     var tx = (citxt.match(/Transactions?\s*:\s*([^\s]+(?:\s?\+)?)/i) || [])[1];
     return {
-      title: txt(h1) || prod.name,
-      description: highlights || (prod.description || '').slice(0, 1200),
+      title: txt(h1) || htmlDecode(prod.name || ''),
+      description: highlights || htmlDecode(prod.description || '').slice(0, 1200),
       category: crumbs.length >= 2 ? crumbs[crumbs.length - 2] : undefined,
       price: price, priceMax: priceMax !== price ? priceMax : undefined, currency: cur,
       tiers: tiers, moq: moq, unit: unit,
@@ -267,7 +319,7 @@
       shipFrom: city,
       incoterm: pick(/Incoterms/i),
       supplier: {
-        name: org.name || txt(q('.sr-comInfo-title')),
+        name: htmlDecode(org.name || '') || txt(q('.sr-comInfo-title')),
         store: (L.pathname.match(/^\/(co_[^/]+)\//) || [])[1] ? L.protocol + '//' + L.hostname + '/' + L.pathname.match(/^\/(co_[^/]+)\//)[1] + '/' : org.url,
         city: city,
         address: addr,
@@ -369,10 +421,28 @@
     return data;
   }
 
+  // Made-in-China : le profil complet du fournisseur est sur /co_xxx/company_info.html (même site) ; on complète ce qui manque.
+  function completeMic(data) {
+    var st = data.supplier && data.supplier.store;
+    if (data.platform !== 'made-in-china' || !st) return Promise.resolve(data);
+    var url = st.replace(/\/?$/, '/') + 'company_info.html';
+    return fetch(url, { credentials: 'include' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (html) {
+      if (!html) return data;
+      var doc = new DOMParser().parseFromString(html, 'text/html');
+      var extra = micSupplier(micProfile(doc));
+      for (var k in extra) if (extra[k] && !data.supplier[k]) data.supplier[k] = extra[k];
+      if (!data.shipFrom && data.supplier.city) data.shipFrom = data.supplier.city;
+      if (!data.leadTimeText && data.supplier.leadTime) data.leadTimeText = data.supplier.leadTime;
+      if (!data.incoterm && data.supplier.incoterms) data.incoterm = data.supplier.incoterms;
+      return data;
+    }).catch(function () { return data; });
+  }
+
   function extractTranslated() {
-    var data = extract();
-    var text = data.text; delete data.text;
-    return translateAll(collect(data, [])).then(function (map) {
+    var first = extract();
+    var text = first.text; delete first.text;
+    return completeMic(first).then(function (data) { return translateAll(collect(data, [])).then(function (map) { return [data, map]; }); }).then(function (r) {
+      var data = r[0], map = r[1];
       var out = applyMap(data, map);
       out.translated = Object.keys(map).length;
       out.text = text;

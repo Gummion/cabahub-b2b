@@ -25,6 +25,7 @@ export type ImportData = {
   pack?: string;
   certifications?: string;
   stats?: Record<string, string>;
+  legacy?: boolean; // envoyé par l’ancien bouton (lecture approximative du texte)
   supplier?: {
     name?: string;
     store?: string;
@@ -163,6 +164,7 @@ const SUP_LABELS: Record<string, string> = {
   area: 'Surface de l’usine',
   capital: 'Capital social',
   oem: 'OEM',
+  qc: 'Contrôle qualité',
 };
 const STAT_LABELS: Record<string, string> = { sold: 'Ventes', rating: 'Note du produit', reviews: 'Avis', goodRate: 'Avis positifs' };
 
@@ -186,6 +188,7 @@ export function fromBookmarklet(raw: string): ImportData | null {
     if (!(d.v >= 3)) {
       return cleanImport({
         ...t,
+        legacy: true,
         url: d.url,
         platform: d.platform,
         title: d.title,
