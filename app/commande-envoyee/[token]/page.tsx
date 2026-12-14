@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { TrackEvent } from '@/components/MetaPixel';
 import { notFound } from 'next/navigation';
 import { setGuestPassword } from '@/app/actions/orders';
 import { Logo } from '@/components/brand';
@@ -19,7 +20,7 @@ export default async function OrderSent({
 }) {
   const [{ token }, sp] = await Promise.all([params, searchParams]);
   const o = await one(
-    `SELECT o.id, o.number, o.type, o.client_id, o.total_client_da, o.est_weight_kg, o.guest_name, o.product_id, o.advance_pct, r.origin_city, r.dest_city, t.depart_date
+    `SELECT o.id, o.number, o.type, o.client_id, o.total_client_da, o.est_weight_kg, o.guest_name, o.product_id, o.trip_id, o.advance_pct, r.origin_city, r.dest_city, t.depart_date
      FROM orders o JOIN routes r ON r.id = o.route_id LEFT JOIN trips t ON t.id = o.trip_id WHERE o.public_token = $1`,
     [token],
   );
@@ -28,6 +29,13 @@ export default async function OrderSent({
   const canSetPw = !!u && u.password_unset && u.id === o.client_id;
   return (
     <div className="min-h-screen bg-slate-50">
+      <TrackEvent
+        name="Purchase"
+        eventId={`order-${o.id}`}
+        onceKey={`order-${o.id}`}
+        viaServer={false}
+        params={{ content_ids: [o.product_id ? `P-${o.product_id}` : o.trip_id ? `V-${o.trip_id}` : `T-${o.type}`], content_type: 'product', value: Math.round(Number(o.total_client_da ?? 0)), currency: 'DZD', order_id: o.number }}
+      />
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-xl items-center px-4 py-3">
           <Link href="/"><Logo className="h-10" /></Link>

@@ -43,6 +43,7 @@ export function PublicFooter() {
           <Link href="/voyages" className="hover:text-ink">Voyages</Link>
           <Link href="/produits" className="hover:text-ink">Produits</Link>
           <Link href="/comment-acheter" className="hover:text-ink">Comment acheter</Link>
+          <Link href="/confidentialite" className="hover:text-ink">Confidentialité</Link>
           <Link href="/demander" className="hover:text-ink">Envoyer un lien produit</Link>
           <Link href="/fournisseurs" className="hover:text-ink">Fournisseurs vérifiés</Link>
           <Link href="/inscription?role=importer" className="hover:text-ink">Devenir importateur</Link>

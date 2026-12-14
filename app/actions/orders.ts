@@ -1,5 +1,6 @@
 'use server';
 
+import { orderMetaData, requestUser, sendMetaEvent } from '@/lib/meta';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import bcrypt from 'bcryptjs';
@@ -256,6 +257,13 @@ async function guestCheckout(fd: FormData, formPath: string, extra: { productId?
     guestWilaya: wilaya,
     ...extra,
   });
+  // Meta : commande envoyée (même identifiant que l’événement du navigateur sur la page de confirmation).
+  const meta = await orderMetaData(r.id);
+  if (meta) {
+    const ctxReq = await requestUser();
+    await qp('UPDATE orders SET meta_ctx = $1 WHERE id = $2', [JSON.stringify(ctxReq), r.id]);
+    await sendMetaEvent({ name: 'Purchase', eventId: meta.eventId, url: formPath, custom: meta.custom, user: meta.user });
+  }
   await notifyAdmins(`Commande sans compte ${r.number} : ${name}, ${phone}, ${wilaya}. À confirmer par téléphone.`, `/commandes/${r.id}`);
   if (!isNew) await notify(client!.id, `Commande ${r.number} reçue depuis la page du voyage. Vérifiez-la.`, `/commandes/${r.id}`);
   if (isNew) await createSession(client!.id, 'client');
@@ -557,6 +565,9 @@ export async function confirmGuestOrder(fd: FormData) {
   if (!isAdmin(u)) fail(path, 'Action réservée à CabaHub.');
   await qp('UPDATE orders SET guest_confirmed_at = now() WHERE id = $1', [o.id]);
   await addEvent(o.id, null, 'Commande confirmée avec le client par CabaHub (' + (str(fd.get('channel')) || 'téléphone') + ')', u.id);
+  // Meta : commande confirmée après l’appel (la conversion la plus fiable pour optimiser les publicités).
+  const meta = await orderMetaData(o.id);
+  if (meta) await sendMetaEvent({ name: 'CommandeConfirmee', eventId: `confirm-${o.id}`, actionSource: 'phone_call', fromRequest: false, extraUser: meta.ctx, custom: meta.custom, user: meta.user });
   if (o.importer_id) await notify(o.importer_id, `Commande ${o.number} confirmée par CabaHub : vous pouvez l’accepter`, path);
   else if (o.trip_id) {
     const t = await one('SELECT importer_id FROM trips WHERE id = $1', [o.trip_id]);

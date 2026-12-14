@@ -7,6 +7,7 @@ import { BuyModes } from '@/components/BuyModes';
 import { ProductCard } from '@/components/ProductCard';
 import { ProductGallery } from '@/components/ProductGallery';
 import { ProductOrderForm } from '@/components/ProductOrderForm';
+import { TrackEvent } from '@/components/MetaPixel';
 import { Flash } from '@/components/ui';
 import { getUser, isAdmin } from '@/lib/auth';
 import { catalogCards, PAY_METHODS, parseSpecs, PRODUCT_SELECT, productContext, publicSupplierFacts, quote, TRUST } from '@/lib/catalog';
@@ -63,6 +64,12 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
 
   return (
     <div className="min-h-screen bg-slate-50 pb-24 lg:pb-0">
+      {!preview && (
+        <TrackEvent
+          name="ViewContent"
+          params={{ content_ids: [`P-${p.id}`], content_type: 'product', content_name: p.title, content_category: p.category ?? undefined, value: calc ? Math.round(quote(calc, ref).t.total) : undefined, currency: 'DZD' }}
+        />
+      )}
       {preview && admin && (
         <div className="bg-amber-500 px-4 py-2 text-center text-sm font-semibold text-white">
           Aperçu administrateur : {p.status !== 'published' ? 'produit en brouillon' : 'fournisseur à valider'}, invisible pour les clients.{' '}

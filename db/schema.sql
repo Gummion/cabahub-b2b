@@ -344,3 +344,6 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS advance_pct NUMERIC;
 INSERT INTO settings (key, value, label) VALUES ('advance_pct', 70, 'Acompte avant achat quand CabaHub achète (% du total, le reste à la remise)') ON CONFLICT (key) DO NOTHING;
 ALTER TABLE trips ADD COLUMN IF NOT EXISTS china_address TEXT;
 CREATE TABLE IF NOT EXISTS help_requests (id SERIAL PRIMARY KEY, order_id INT REFERENCES orders(id) ON DELETE CASCADE, product_id INT REFERENCES products(id), user_id INT REFERENCES users(id), kind TEXT NOT NULL, details TEXT, status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new','in_progress','done')), admin_note TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now());
+-- Réglages texte (Meta : ID du pixel, code de test)
+CREATE TABLE IF NOT EXISTS app_config (key TEXT PRIMARY KEY, value TEXT, updated_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_by INT REFERENCES users(id));
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS meta_ctx JSONB;

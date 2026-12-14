@@ -1,6 +1,7 @@
 import { createProductRequest } from '@/app/actions/catalog';
 import { PublicFooter, PublicHeader } from '@/components/brand';
 import { Flash } from '@/components/ui';
+import { TrackEvent } from '@/components/MetaPixel';
 import { getUser } from '@/lib/auth';
 import { WILAYAS } from '@/lib/wilayas';
 
@@ -36,6 +37,7 @@ export default async function RequestProduct({ searchParams }: { searchParams: P
         </div>
         <div className="card p-6">
           <Flash sp={sp} />
+          {sp.ok && <TrackEvent name="Lead" onceKey={`lead-${sp.ok.slice(0, 20)}-${new Date().toISOString().slice(0, 13)}`} params={{ content_name: 'Demande de prix par lien', content_category: 'lien_produit' }} />}
           <form action={createProductRequest} className="space-y-3">
             <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
             <label className="block"><span className="label">Lien du produit</span><input name="url" type="url" className="input" placeholder="https://…" /></label>

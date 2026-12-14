@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { computeTotals, PriceInput } from '@/lib/calc';
 
 const fmt = (v: number) => Math.round(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' DA';
@@ -26,6 +26,7 @@ export function GuestOrderForm({
   buyLeft: number;
   wilayas: string[];
 }) {
+  const started = useRef(false);
   const types = [
     acceptsTransport && ['transport', 'Transporter mes colis', 'J’ai déjà la marchandise'],
     acceptsBuy && buyLeft > 0 && ['buy_advance', 'Acheter pour moi', `L’importateur achète sur place (jusqu’à ${Math.floor(buyLeft)} ${currency})`],
@@ -41,7 +42,15 @@ export function GuestOrderForm({
   const step = (d: number) => setWeight((w) => Math.min(maxKg, Math.max(1, w + d)));
 
   return (
-    <form action={action} className="space-y-5">
+    <form
+      action={action}
+      className="space-y-5"
+      onFocusCapture={() => {
+        if (started.current) return;
+        started.current = true;
+        import('@/lib/track').then(({ track }) => track('InitiateCheckout', { content_ids: [`V-${tripId}`], content_type: 'product', value: Math.round(totals.total), currency: 'DZD' }));
+      }}
+    >
       <input type="hidden" name="trip_id" value={tripId} />
       <input type="hidden" name="type" value={type} />
       <input type="hidden" name="est_weight_kg" value={weight} />

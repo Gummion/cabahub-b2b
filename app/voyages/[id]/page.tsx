@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { TrackEvent } from '@/components/MetaPixel';
 import { guestOrder } from '@/app/actions/orders';
 import { Logo } from '@/components/brand';
 import { GuestOrderForm } from '@/components/GuestOrderForm';
@@ -58,6 +59,7 @@ export default async function TripLanding({
 
   return (
     <div className="min-h-screen bg-slate-50 pb-24 lg:pb-0">
+      {t && <TrackEvent name="ViewContent" params={{ content_ids: [`V-${t.id}`], content_type: 'product', content_name: `Voyage ${t.origin_city} → ${t.dest_city}`, content_category: `Voyage ${t.origin_city} → ${t.dest_city}`, currency: 'DZD', value: perKg }} />}
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
           <Link href="/"><Logo className="h-10" /></Link>

@@ -328,3 +328,21 @@ export async function decideRoute(fd: FormData) {
   if (r!.proposed_by) await notify(r!.proposed_by, `Destination validée : ${r!.origin_city} → ${r!.dest_city} à ${rate} DA/kg. Vous pouvez publier un voyage.`, '/importateur/voyages/nouveau');
   done(back, 'Destination validée et ouverte aux voyages.');
 }
+
+/** Réglages Meta : ID du pixel et code de test (le jeton de l’API Conversions reste dans les variables d’environnement). */
+export async function saveMetaConfig(fd: FormData) {
+  const u = await requireAdmin();
+  const pixel = str(fd.get('meta_pixel_id')).replace(/\s/g, '');
+  if (pixel && !/^\d{10,20}$/.test(pixel)) fail('/admin/parametres', 'L’ID du pixel est un nombre de 15 à 16 chiffres (Gestionnaire d’événements Meta).');
+  const test = str(fd.get('meta_test_event_code')).replace(/\s/g, '').slice(0, 40);
+  for (const [k, v] of [['meta_pixel_id', pixel], ['meta_test_event_code', test]] as const) {
+    await qp(
+      `INSERT INTO app_config (key, value, updated_by, updated_at) VALUES ($1,$2,$3,now())
+       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = now()`,
+      [k, v || null, u.id],
+    );
+  }
+  await audit(u.id, 'meta_configure', 'settings', null, { pixel: !!pixel, test: !!test });
+  revalidatePath('/', 'layout');
+  done('/admin/parametres', pixel ? 'Pixel Meta enregistré : il est actif sur les pages publiques.' : 'Pixel Meta désactivé.');
+}

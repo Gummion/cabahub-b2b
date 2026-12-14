@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { ProductCalc, quote } from '@/lib/catalog-shared';
 
 const fmt = (v: number) => Math.round(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' DA';
@@ -42,6 +42,7 @@ export function ProductOrderForm({
   const [qty, setQty] = useState(initialQty ?? calc.moq);
   const [details, setDetails] = useState(false);
   const [mode, setMode] = useState<'cabahub' | 'self'>('cabahub');
+  const started = useRef(false);
   const self = mode === 'self';
   const q = useMemo(() => quote(calc, qty, self ? 'buy_paid' : 'buy_advance'), [calc, qty, self]);
   const goodsForeign = Math.round(q.qty * q.unitPrice * 100) / 100;
@@ -50,7 +51,15 @@ export function ProductOrderForm({
   const after = q.t.total - before;
   const u = calc.unitLabel;
   return (
-    <form action={action} className="space-y-5">
+    <form
+      action={action}
+      className="space-y-5"
+      onFocusCapture={() => {
+        if (started.current) return;
+        started.current = true;
+        import('@/lib/track').then(({ track }) => track('InitiateCheckout', { content_ids: [`P-${productId}`], content_type: 'product', value: Math.round(q.t.total), currency: 'DZD', num_items: qty }));
+      }}
+    >
       <input type="hidden" name="product_id" value={productId} />
       <input type="hidden" name="qty" value={qty} />
       <input type="hidden" name="mode" value={mode} />

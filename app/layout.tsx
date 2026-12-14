@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from 'next';
 import '@fontsource-variable/inter';
 import './globals.css';
 import { FileCompressor } from '@/components/FileCompressor';
+import { MetaPixel } from '@/components/MetaPixel';
+import { getMetaConfig } from '@/lib/meta';
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://www.cabahub2b.com'),
@@ -18,12 +20,14 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: '#1463f3', width: 'device-width', initialScale: 1 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const meta = await getMetaConfig();
   return (
     <html lang="fr">
       <body>
         {children}
         <FileCompressor />
+        {meta.pixelId && <MetaPixel pixelId={meta.pixelId} />}
       </body>
     </html>
   );
