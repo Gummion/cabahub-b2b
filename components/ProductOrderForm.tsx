@@ -1,0 +1,126 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import { ProductCalc, quote } from '@/lib/catalog-shared';
+
+const fmt = (v: number) => Math.round(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' DA';
+const num2 = (v: number) => (Math.round(v * 100) / 100).toString().replace('.', ',');
+
+function Line({ label, hint, value, strong }: { label: string; hint?: string; value: string; strong?: boolean }) {
+  return (
+    <div className={`flex items-start justify-between gap-3 py-1.5 ${strong ? 'font-bold' : ''}`}>
+      <div>
+        <div>{label}</div>
+        {hint && <div className="text-xs font-normal text-ink-soft">{hint}</div>}
+      </div>
+      <div className="shrink-0 text-right">{value}</div>
+    </div>
+  );
+}
+
+export function ProductOrderForm({
+  action,
+  productId,
+  calc,
+  wilayas,
+  deadline,
+  deliveryDate,
+  defaults,
+  initialQty,
+}: {
+  action: (fd: FormData) => void;
+  productId: number;
+  calc: ProductCalc;
+  wilayas: string[];
+  deadline: string;
+  deliveryDate: string;
+  defaults?: { name?: string; phone?: string; wilaya?: string };
+  initialQty?: number;
+}) {
+  const [qty, setQty] = useState(initialQty ?? calc.moq);
+  const [details, setDetails] = useState(false);
+  const q = useMemo(() => quote(calc, qty), [calc, qty]);
+  const set = (v: number) => setQty(Math.min(calc.maxUnits, Math.max(calc.moq, Math.round(v / calc.step) * calc.step)));
+  const before = q.t.goodsPayment;
+  const after = q.t.total - before;
+  const u = calc.unitLabel;
+  return (
+    <form action={action} className="space-y-5">
+      <input type="hidden" name="product_id" value={productId} />
+      <input type="hidden" name="qty" value={qty} />
+      <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
+
+      <div>
+        <div className="label">Quantité ({u})</div>
+        <div className="flex items-center gap-3">
+          <button type="button" onClick={() => set(qty - calc.step)} disabled={qty <= calc.moq} className="h-12 w-12 rounded-xl bg-slate-100 text-2xl font-semibold disabled:opacity-40" aria-label="Moins">−</button>
+          <input
+            type="number"
+            inputMode="numeric"
+            value={qty}
+            min={calc.moq}
+            max={calc.maxUnits}
+            step={calc.step}
+            onChange={(e) => setQty(Number(e.target.value) || calc.moq)}
+            onBlur={() => set(qty)}
+            className="input h-12 flex-1 text-center text-xl font-bold"
+            aria-label="Quantité"
+          />
+          <button type="button" onClick={() => set(qty + calc.step)} disabled={qty >= calc.maxUnits} className="h-12 w-12 rounded-xl bg-slate-100 text-2xl font-semibold disabled:opacity-40" aria-label="Plus">+</button>
+        </div>
+        <div className="mt-1 flex flex-wrap gap-2">
+          {[calc.moq, 5, 10, 25, 50].filter((x, i, a) => x >= calc.moq && x <= calc.maxUnits && a.indexOf(x) === i).map((x) => (
+            <button type="button" key={x} onClick={() => set(x)} className={`rounded-full px-3 py-1 text-xs ring-1 ${qty === x ? 'bg-brand-600 text-white ring-brand-600' : 'bg-white ring-slate-200'}`}>{x} {u}</button>
+          ))}
+        </div>
+        <span className="hint block">Minimum {calc.moq} {u} · encore {calc.maxUnits} {u} disponibles sur ce départ.</span>
+      </div>
+
+      <div className="rounded-xl bg-slate-50 p-4 text-sm ring-1 ring-slate-200">
+        <div className="flex items-end justify-between">
+          <div>
+            <div className="text-ink-soft">Total tout compris, livré en Algérie</div>
+            <div className="text-3xl font-extrabold text-brand-600">{fmt(q.t.total)}</div>
+          </div>
+          <div className="text-right text-xs text-ink-soft">soit {fmt(q.perUnit)} / {u}</div>
+        </div>
+        <button type="button" onClick={() => setDetails((x) => !x)} className="mt-2 text-xs font-semibold text-brand-700 underline">
+          {details ? 'Masquer' : 'Voir'} le détail du prix
+        </button>
+        {details && (
+          <div className="mt-2 divide-y divide-slate-200">
+            <Line label={`Prix du fournisseur`} hint={`${qty} ${u} × ${num2(calc.unitPrice)} ${calc.priceCurrency}, au taux CabaHub (1 ${calc.priceCurrency} = ${calc.priceRateDa} DA)`} value={fmt(q.supplierDa)} />
+            <Line label={`Frais de paiement en Chine (${calc.feePct} %)`} hint="Paiement Alipay ou carte internationale de l’importateur" value={fmt(q.feeDa)} />
+            <Line label="Commission d’achat" hint="L’importateur commande, paie, vérifie et récupère la marchandise" value={fmt(q.t.purchaseClient)} />
+            <Line label={`Transport Chine → Algérie`} hint={`${q.t.billableKg} kg × ${fmt(q.t.billableKg ? q.t.transportClient / q.t.billableKg : 0)}/kg (poids réel pesé au départ)`} value={fmt(q.t.transportClient)} />
+            <Line label="Frais de service CabaHub" hint="Suivi, documents, contrôle et garantie de remise" value={fmt(q.t.serviceFee)} />
+            <Line label="Total" value={fmt(q.t.total)} strong />
+          </div>
+        )}
+        <div className="mt-3 space-y-2 rounded-lg bg-white p-3 ring-1 ring-slate-200">
+          <div className="text-xs font-semibold uppercase tracking-wide text-ink-soft">Vous payez en 2 fois, jamais sur le site</div>
+          <div className="flex justify-between gap-3"><span><b>1.</b> Avant le {deadline}, à l’importateur (marchandise + frais + commission)</span><b className="shrink-0">{fmt(before)}</b></div>
+          <div className="flex justify-between gap-3"><span><b>2.</b> À la remise, vers le {deliveryDate} (transport + service)</span><b className="shrink-0">{fmt(after)}</b></div>
+        </div>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="block sm:col-span-2"><span className="label">Nom et prénom</span><input name="guest_name" required minLength={2} defaultValue={defaults?.name} autoComplete="name" className="input" /></label>
+        <label className="block"><span className="label">Téléphone (WhatsApp)</span><input name="guest_phone" required type="tel" inputMode="tel" defaultValue={defaults?.phone} autoComplete="tel" pattern="[0-9 +]{9,16}" className="input" placeholder="0555 12 34 56" /></label>
+        <label className="block"><span className="label">Wilaya</span>
+          <select name="guest_wilaya" required className="input" defaultValue={defaults?.wilaya && wilayas.includes(defaults.wilaya) ? defaults.wilaya : ''}>
+            <option value="" disabled>Choisir…</option>
+            {wilayas.map((w) => <option key={w} value={w}>{w}</option>)}
+          </select>
+        </label>
+        <label className="block sm:col-span-2"><span className="label">Précision (facultatif)</span><input name="notes" maxLength={300} className="input" placeholder="Étiquette en arabe, conditionnement particulier…" /></label>
+      </div>
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" name="cgu" required className="mt-1" />
+        <span>J’ai compris le prix et le paiement en 2 fois. J’accepte les conditions de CabaHub, qui m’appelle sur WhatsApp pour confirmer.</span>
+      </label>
+      <button className="btn-primary w-full py-4 text-base">Commander · {fmt(q.t.total)}</button>
+      <p className="text-center text-xs text-ink-soft">Sans création de compte · Confirmation WhatsApp sous 24 h · Prix figé à la commande</p>
+    </form>
+  );
+}

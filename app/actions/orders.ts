@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import bcrypt from 'bcryptjs';
 import { createSession, getUser, isAdmin, requireUser } from '@/lib/auth';
+import { PLATFORMS, productContext, quote } from '@/lib/catalog';
 import { one, qp, Row } from '@/lib/db';
 import { ORDER_STATUS } from '@/lib/format';
 import { addEvent, canView, ensurePayments, loadOrder, nextStatus, recalc, tripRemainingKg } from '@/lib/orders';
@@ -49,6 +50,8 @@ type OrderCtx = {
   source: 'app' | 'landing';
   guestName?: string;
   guestWilaya?: string;
+  productId?: number;
+  supplierId?: number;
 };
 
 /** Crée la commande (prix figé, lignes, pièces jointes, notifications). Renvoie id, numéro et jeton de suivi. */
@@ -119,9 +122,10 @@ async function insertOrder(fd: FormData, ctx: OrderCtx) {
   const number = 'CB-' + String(id).padStart(5, '0');
   await qp(
     `UPDATE orders SET number = $1, source = $3, guest_name = $4, guest_wilaya = $5, local_fees_foreign = $6,
-       supplier_contact = $7, supplier_address = $8 WHERE id = $2`,
+       supplier_contact = $7, supplier_address = $8, product_id = $9, supplier_id = $10 WHERE id = $2`,
     [number, id, ctx.source, ctx.guestName ?? null, ctx.guestWilaya ?? null, localFees,
-     type === 'transport' ? null : str(fd.get('supplier_contact')) || null, type === 'transport' ? null : str(fd.get('supplier_address')) || null],
+     type === 'transport' ? null : str(fd.get('supplier_contact')) || null, type === 'transport' ? null : str(fd.get('supplier_address')) || null,
+     ctx.productId ?? null, ctx.supplierId ?? null],
   );
   for (const it of items) {
     await qp(
@@ -161,12 +165,46 @@ async function insertOrder(fd: FormData, ctx: OrderCtx) {
 
 export async function guestOrder(fd: FormData) {
   const tripId = Number(fd.get('trip_id')) || 0;
-  const formPath = `/voyages/${tripId}`;
+  if (!tripId) redirect('/voyages');
+  await guestCheckout(fd, `/voyages/${tripId}`, {});
+}
+
+/** Commande d’un produit du catalogue : prix, poids et fournisseur viennent du serveur, jamais du navigateur. */
+export async function productOrder(fd: FormData) {
+  const pid = Number(fd.get('product_id')) || 0;
+  const p = await one(`SELECT * FROM products WHERE id = $1 AND status = 'published'`, [pid]);
+  if (!p) redirect('/produits');
+  const formPath = `/produits/${p.slug}`;
+  const ctx = await productContext(p);
+  if (!ctx.calc || !ctx.open) fail(formPath, ctx.reason || 'Ce produit n’est pas disponible pour le moment.');
+  const c = ctx.calc!;
+  const qty = num(fd.get('qty'));
+  if (!(qty >= c.moq)) fail(formPath, `Quantité minimum : ${c.moq} ${c.unitLabel}.`);
+  if (qty > c.maxUnits) fail(formPath, `Il reste ${c.maxUnits} ${c.unitLabel} disponibles sur ce départ.`);
+  if (Math.abs(qty / c.step - Math.round(qty / c.step)) > 1e-9) fail(formPath, `La quantité doit être un multiple de ${c.step}.`);
+  const q = quote(c, qty);
+  const s = ctx.supplier;
+  fd.set('trip_id', String(ctx.trip!.id));
+  fd.set('type', 'buy_advance');
+  fd.set('est_weight_kg', String(Math.round(qty * c.unitWeight * 1000) / 1000));
+  fd.set('item_label', `${p.title}`);
+  fd.set('item_qty', String(qty));
+  fd.set('item_price', String(Math.round(c.unitPriceRoute * 10000) / 10000));
+  fd.set('item_url', p.source_url ?? '');
+  fd.set('item_details', `Unité : ${c.unitLabel} · produit catalogue CabaHub P-${p.id}`);
+  fd.set('local_fees', String(Math.round(q.fee * 100) / 100));
+  fd.set('supplier_info', s ? `${s.name} (${PLATFORMS[s.platform] ?? s.platform})` : '');
+  fd.set('supplier_contact', s?.contact ?? '');
+  fd.set('supplier_address', [s?.city, s?.country].filter(Boolean).join(', '));
+  if (!str(fd.get('notes'))) fd.set('notes', `Produit du catalogue CabaHub : ${p.title}`);
+  await guestCheckout(fd, formPath, { productId: p.id, supplierId: s?.id });
+}
+
+async function guestCheckout(fd: FormData, formPath: string, extra: { productId?: number; supplierId?: number }) {
   if (str(fd.get('website'))) redirect(formPath); // piège à robots
   const name = str(fd.get('guest_name'));
   const phone = normPhone(str(fd.get('guest_phone')));
   const wilaya = str(fd.get('guest_wilaya'));
-  if (!tripId) redirect('/voyages');
   if (name.length < 2) fail(formPath, 'Indiquez votre nom et prénom.');
   if (!/^\+\d{11,14}$/.test(phone)) fail(formPath, 'Numéro de téléphone invalide. Exemple : 0555 12 34 56.');
   if (!wilaya) fail(formPath, 'Choisissez votre wilaya.');
@@ -202,6 +240,7 @@ export async function guestOrder(fd: FormData) {
     source: 'landing',
     guestName: name,
     guestWilaya: wilaya,
+    ...extra,
   });
   await notifyAdmins(`Commande sans compte ${r.number} : ${name}, ${phone}, ${wilaya}. À confirmer par téléphone.`, `/commandes/${r.id}`);
   if (!isNew) await notify(client!.id, `Commande ${r.number} reçue depuis la page du voyage. Vérifiez-la.`, `/commandes/${r.id}`);

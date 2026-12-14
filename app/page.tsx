@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { PublicFooter, PublicHeader } from '@/components/brand';
+import { ProductCard } from '@/components/ProductCard';
 import { RatesTicker } from '@/components/RatesTicker';
+import { catalogCards } from '@/lib/catalog';
 import { TripCard } from '@/components/TripCard';
 import { getUser } from '@/lib/auth';
 import { activeRoutes, publicTrips } from '@/lib/queries';
@@ -9,7 +11,7 @@ import { n } from '@/lib/format';
 export const dynamic = 'force-dynamic';
 
 export default async function Home() {
-  const [user, routes, trips] = await Promise.all([getUser(), activeRoutes(), publicTrips()]);
+  const [user, routes, trips, products] = await Promise.all([getUser(), activeRoutes(), publicTrips(), catalogCards('TRUE', [], 8)]);
   const rateByRoute = Object.fromEntries(routes.map((r) => [r.id, r.client_rate_da]));
   return (
     <>
@@ -73,6 +75,27 @@ export default async function Home() {
             </div>
           )}
         </section>
+
+        {products.length > 0 && (
+          <section className="border-y border-slate-200 bg-white">
+            <div className="mx-auto max-w-6xl px-4 py-12">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <span className="text-xs font-bold uppercase tracking-wider text-brand-600">Sélectionnés et vérifiés par CabaHub</span>
+                  <h2 className="mt-1 text-3xl font-extrabold tracking-tight">Produits prêts à commander</h2>
+                  <p className="muted mt-1">Prix tout compris livré en Algérie, date de livraison connue. Vous n’avez rien à chercher.</p>
+                </div>
+                <div className="flex gap-2">
+                  <Link href="/demander" className="btn-secondary">Envoyer un lien</Link>
+                  <Link href="/produits" className="btn-primary">Tous les produits</Link>
+                </div>
+              </div>
+              <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                {products.slice(0, 8).map((c) => <ProductCard key={c.slug} p={c} />)}
+              </div>
+            </div>
+          </section>
+        )}
 
         <section id="comment" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-14">
           <h2 className="text-2xl font-bold tracking-tight">Comment ça marche</h2>

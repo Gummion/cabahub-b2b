@@ -6,6 +6,8 @@ import {
   confirmGuestOrder, refuseOrder, reportProblem, requestContact, sendMessage, sendProof, toggleItem, uploadMandate,
 } from '@/app/actions/orders';
 import { ChatAutoRefresh, ChatComposer } from '@/components/Chat';
+import { rateSupplier } from '@/app/actions/catalog';
+import { PAY_METHODS, TRUST } from '@/lib/catalog-shared';
 import { SITE_URL, waLink } from '@/lib/site';
 import { Alert, Badge, Flash, Section, StatusBadge } from '@/components/ui';
 import { alias, isAdmin, requireUser } from '@/lib/auth';
@@ -44,7 +46,12 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const t = orderTotals(o);
   const nxt = nextStatus(o);
   const isBuy = o.type !== 'transport';
-  const supplierVisible = admin || isClient || (isImporter && o.status !== 'open');
+  // Pour un produit du catalogue, le fournisseur est choisi par CabaHub : ses coordonnées restent cachées au client.
+  const supplierVisible = admin || (isClient && !o.product_id) || (isImporter && o.status !== 'open');
+  const supplier = o.supplier_id ? await one('SELECT * FROM suppliers WHERE id = $1', [o.supplier_id]) : null;
+  const product = o.product_id ? await one('SELECT slug, title FROM products WHERE id = $1', [o.product_id]) : null;
+  const myRating = supplier ? await one('SELECT id FROM supplier_ratings WHERE order_id = $1 AND user_id = $2', [o.id, u.id]) : null;
+  const canRate = !!supplier && !myRating && (admin || o.importer_id === u.id) && ['purchased', 'in_transit', 'arrived', 'delivered', 'completed'].includes(o.status);
   const mandate = isBuy && o.mandate_file ? await one('SELECT id, name FROM files WHERE id = $1', [o.mandate_file]) : null;
   const waText = `Bonjour ${o.guest_name ?? o.client_company}, ici l’équipe CabaHub. Nous avons bien reçu votre commande ${o.number} (${o.origin_city} → ${o.dest_city}, ${n(o.est_weight_kg)} kg, total estimé ${n(t.total)} DA). Pouvez-vous nous la confirmer ? Suivi : ${SITE_URL}/suivi/${o.public_token}`;
   const wa = admin ? waLink(o.client_phone, waText) : null;
@@ -259,6 +266,41 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
               <p className="mt-3 text-xs text-ink-soft">Les documents du fournisseur (facture pro forma, liste, photos) sont dans les pièces jointes ci-dessous.</p>
             </Section>
           )}
+          {product && (
+            <p className="text-sm">Produit du catalogue : <a href={`/produits/${product.slug}`} target="_blank" className="link">{product.title}</a></p>
+          )}
+          {supplier && supplierVisible && !isClient && (
+            <Section title={`Fiche fournisseur CabaHub · F-${String(supplier.id).padStart(3, '0')}`}>
+              <div className="mb-3"><Badge tone={TRUST[supplier.trust_level].tone}>{TRUST[supplier.trust_level].label}</Badge></div>
+              <dl className="grid gap-2 text-sm sm:grid-cols-[180px_1fr]">
+                <dt className="text-ink-soft">Société</dt><dd>{supplier.name}{supplier.city ? `, ${supplier.city}` : ''}</dd>
+                {supplier.contact_name && <><dt className="text-ink-soft">Interlocuteur</dt><dd>{supplier.contact_name}</dd></>}
+                {supplier.contact && <><dt className="text-ink-soft">Contact</dt><dd className="font-medium">{supplier.contact}</dd></>}
+                {supplier.store_url && <><dt className="text-ink-soft">Boutique</dt><dd><a href={supplier.store_url} target="_blank" rel="noopener noreferrer" className="link break-all">{supplier.store_url}</a></dd></>}
+                <dt className="text-ink-soft">Paiement accepté</dt><dd>{(supplier.payment_methods as string[]).map((m) => PAY_METHODS[m] ?? m).join(', ') || '-'} · frais carte {n(supplier.card_fee_pct)} %</dd>
+                <dt className="text-ink-soft">Livraison</dt><dd>{supplier.hotel_delivery ? `À l’hôtel${supplier.hotel_delivery_days ? ` en ${supplier.hotel_delivery_days} jours` : ''}${supplier.hotel_delivery_free ? ', gratuite' : ''}` : 'Pas de livraison à l’hôtel'}{supplier.pickup_possible ? ' · retrait à l’usine possible' : ''}</dd>
+                <dt className="text-ink-soft">Documents</dt><dd>{[supplier.docs_proforma && 'pro forma', supplier.docs_invoice && 'facture + colisage au nom de l’agent', supplier.docs_lab && 'analyses labo'].filter(Boolean).join(', ') || 'à demander'}</dd>
+                {supplier.moq_note && <><dt className="text-ink-soft">Minimum</dt><dd>{supplier.moq_note}</dd></>}
+                {admin && supplier.internal_note && <><dt className="text-ink-soft">Note interne</dt><dd>{supplier.internal_note}</dd></>}
+              </dl>
+              <p className="mt-3 rounded-lg bg-brand-50 p-3 text-xs text-brand-900">
+                Envoyez l’adresse de votre hôtel au fournisseur au moins {supplier.hotel_delivery_days ? Number(supplier.hotel_delivery_days) + 2 : 5} jours avant votre départ de Chine, demandez la facture pro forma à votre nom et vérifiez l’étiquetage à la réception.
+              </p>
+              {canRate && (
+                <form action={rateSupplier} className="mt-4 rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200">
+                  <input type="hidden" name="order_id" value={o.id} />
+                  <div className="mb-2 text-sm font-semibold">Évaluez ce fournisseur (aide CabaHub à orienter les clients)</div>
+                  <div className="grid gap-2 sm:grid-cols-3">
+                    {[['quality', 'Qualité'], ['reliability', 'Fiabilité'], ['communication', 'Communication']].map(([k, l]) => (
+                      <label key={k} className="text-sm">{l}<select name={k} defaultValue="5" className="input mt-1">{[5, 4, 3, 2, 1].map((x) => <option key={x}>{x}</option>)}</select></label>
+                    ))}
+                  </div>
+                  <input name="comment" className="input mt-2" placeholder="Commentaire : délais, emballage, conformité…" />
+                  <button className="btn-secondary btn-sm mt-2">Envoyer l’évaluation</button>
+                </form>
+              )}
+            </Section>
+          )}
           {isBuy && u.role === 'importer' && o.status === 'open' && (o.supplier_contact || o.supplier_address) && (
             <p className="muted">Le contact et l’adresse du fournisseur s’affichent dès que vous acceptez la commande.</p>
           )}
@@ -282,7 +324,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                         </td>
                         <td>
                           <div className="font-medium">{it.label}</div>
-                          {it.url && <a href={it.url} target="_blank" rel="noopener noreferrer" className="link text-xs break-all">{it.url.slice(0, 60)}</a>}
+                          {it.url && !(isClient && o.product_id) && <a href={it.url} target="_blank" rel="noopener noreferrer" className="link text-xs break-all">{it.url.slice(0, 60)}</a>}
                         </td>
                         <td>{n(it.qty)}</td>
                         {o.type === 'buy_advance' && <td>{n(it.unit_price, 2)} {o.currency}</td>}

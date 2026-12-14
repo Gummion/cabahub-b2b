@@ -1,0 +1,50 @@
+import Link from 'next/link';
+import { TRUST } from '@/lib/catalog-shared';
+import { d, n } from '@/lib/format';
+
+export type CardProduct = {
+  slug: string;
+  title: string;
+  image?: number;
+  category?: string;
+  unit: string;
+  perUnit: number;
+  refQty?: number;
+  minQty: number;
+  delivery?: string | Date | null;
+  trust?: string;
+  open: boolean;
+};
+
+export function ProductCard({ p }: { p: CardProduct }) {
+  const t = p.trust ? TRUST[p.trust] : null;
+  return (
+    <Link href={`/produits/${p.slug}`} className="card group flex flex-col overflow-hidden transition hover:-translate-y-0.5 hover:shadow-lg">
+      <div className="relative aspect-[4/3] bg-slate-100">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {p.image ? <img src={`/api/img/${p.image}`} alt={p.title} className="h-full w-full object-cover" loading="lazy" /> : <div className="grid h-full place-items-center text-4xl">📦</div>}
+        {t && p.trust !== 'nouveau' && (
+          <span className="absolute left-2 top-2 rounded-full bg-white/95 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 shadow">✓ {t.short}</span>
+        )}
+        {!p.open && <span className="absolute inset-x-0 bottom-0 bg-ink/80 py-1 text-center text-xs font-semibold text-white">Prochain départ bientôt</span>}
+      </div>
+      <div className="flex flex-1 flex-col p-4">
+        {p.category && <div className="text-xs font-medium text-brand-600">{p.category}</div>}
+        <h3 className="mt-0.5 line-clamp-2 font-semibold group-hover:text-brand-700">{p.title}</h3>
+        <div className="mt-auto pt-3">
+          {p.perUnit > 0 ? (
+            <div>
+              <span className="text-xl font-extrabold text-ink">{n(p.perUnit)} DA</span><span className="text-sm text-ink-soft"> / {p.unit}</span>
+              <div className="text-[11px] text-ink-soft">tout compris, pour {p.refQty} {p.unit}</div>
+            </div>
+          ) : (
+            <div className="text-sm text-ink-soft">Prix au prochain départ</div>
+          )}
+          <div className="text-xs text-ink-soft">
+            Livré en Algérie{p.delivery ? ` le ${d(p.delivery)}` : ''} · dès {p.minQty} {p.unit}
+          </div>
+        </div>
+      </div>
+    </Link>
+  );
+}

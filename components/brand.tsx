@@ -15,6 +15,7 @@ export function PublicHeader({ loggedIn }: { loggedIn: boolean }) {
         </Link>
         <nav className="flex items-center gap-1 sm:gap-2">
           <Link href="/voyages" className="btn-ghost hidden sm:inline-flex">Voyages</Link>
+          <Link href="/produits" className="btn-ghost hidden sm:inline-flex">Produits</Link>
           <Link href="/#comment" className="btn-ghost hidden sm:inline-flex">Comment ça marche</Link>
           {loggedIn ? (
             <Link href="/espace" className="btn-primary">Mon espace</Link>
@@ -40,6 +41,8 @@ export function PublicFooter() {
         </div>
         <div className="flex gap-4">
           <Link href="/voyages" className="hover:text-ink">Voyages</Link>
+          <Link href="/produits" className="hover:text-ink">Produits</Link>
+          <Link href="/demander" className="hover:text-ink">Envoyer un lien produit</Link>
           <Link href="/inscription?role=importer" className="hover:text-ink">Devenir importateur</Link>
           <Link href="/connexion" className="hover:text-ink">Connexion</Link>
         </div>

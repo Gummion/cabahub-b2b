@@ -9,6 +9,8 @@ import { getSettings, resolvePricing } from '@/lib/pricing';
 import { tripsWhere } from '@/lib/queries';
 import { one } from '@/lib/db';
 import { WILAYAS } from '@/lib/wilayas';
+import { ProductCard } from '@/components/ProductCard';
+import { catalogCards } from '@/lib/catalog';
 
 export const dynamic = 'force-dynamic';
 
@@ -51,6 +53,7 @@ export default async function TripLanding({
     );
     buyLeft = Math.max(0, Math.min(Number(t.buy_budget_eur ?? 0), Number(imp?.purchase_cap_eur ?? 0)) - Number(used?.s ?? 0));
   }
+  const tripProducts = t ? await catalogCards('p.trip_id = $1', [t.id], 8) : [];
   const pct = t ? Math.min(100, (Number(t.reserved_kg) / Number(t.capacity_kg)) * 100) : 0;
 
   return (
@@ -151,6 +154,14 @@ export default async function TripLanding({
                 </div>
               ))}
             </section>
+
+            {tripProducts.length > 0 && (
+              <section className="card p-6">
+                <h2 className="h2">Produits déjà sélectionnés sur ce départ</h2>
+                <p className="muted mt-1">Prix tout compris, fournisseur vérifié par CabaHub : commandez-les en 1 clic.</p>
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">{tripProducts.map((c) => <ProductCard key={c.slug} p={c} />)}</div>
+              </section>
+            )}
 
             <section className="card p-6">
               <h2 className="h2">Comment ça marche</h2>

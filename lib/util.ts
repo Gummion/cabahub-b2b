@@ -94,3 +94,14 @@ export function num(v: FormDataEntryValue | null, def = 0): number {
 export function str(v: FormDataEntryValue | null): string {
   return v == null ? '' : String(v).trim();
 }
+
+/** Enregistre des octets déjà en mémoire (image téléchargée depuis un lien produit, par exemple). */
+export async function saveBuffer(buf: Buffer, mime: string, name: string, ownerId: number, kind: string) {
+  if (buf.length > 3.5 * 1024 * 1024) throw new Error('Image trop lourde');
+  const sha = crypto.createHash('sha256').update(buf).digest('hex');
+  const r = await one(
+    'INSERT INTO files (owner_id, order_id, kind, name, mime, size, sha256, data) VALUES ($1,NULL,$2,$3,$4,$5,$6,$7) RETURNING id',
+    [ownerId, kind, name.slice(0, 200), mime, buf.length, sha, '\\x' + buf.toString('hex')],
+  );
+  return r!.id as number;
+}

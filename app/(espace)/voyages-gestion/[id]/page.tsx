@@ -24,6 +24,12 @@ export default async function ManageTrip({ params, searchParams }: { params: Pro
      WHERE o.trip_id = $1 AND o.type <> 'transport' AND o.status NOT IN ('cancelled','open') ORDER BY i.purchased, o.id, i.id`,
     [t.id],
   );
+  const prods = await qp(
+    `SELECT p.title, p.slug, p.unit_label, s.id AS sid, s.name, s.contact_name, s.contact, s.hotel_delivery_days,
+       (SELECT COALESCE(SUM(i.qty),0) FROM orders o JOIN order_items i ON i.order_id = o.id WHERE o.product_id = p.id AND o.trip_id = $1 AND o.status NOT IN ('cancelled','open')) AS qty
+     FROM products p LEFT JOIN suppliers s ON s.id = p.supplier_id WHERE p.trip_id = $1 AND p.status = 'published'`,
+    [t.id],
+  );
   const path = `/voyages-gestion/${t.id}`;
   const sum = (k: string) => orders.filter((o) => o.status !== 'open').reduce((s, o) => s + Number(o[k]), 0);
   return (
@@ -44,6 +50,28 @@ export default async function ManageTrip({ params, searchParams }: { params: Pro
         }
       />
       <Flash sp={sp} />
+      {prods.length > 0 && (
+        <div className="mb-6">
+          <Section title="Produits CabaHub sur votre voyage">
+            <p className="muted mb-3">CabaHub a rattaché ces produits à votre départ. Les clients les commandent à prix fixe ; vous achetez chez le fournisseur indiqué.</p>
+            <div className="overflow-x-auto">
+              <table className="table">
+                <thead><tr><th>Produit</th><th>Quantité commandée</th><th>Fournisseur</th><th>Contact</th></tr></thead>
+                <tbody>
+                  {prods.map((p) => (
+                    <tr key={p.slug}>
+                      <td><a href={`/produits/${p.slug}`} target="_blank" className="link">{p.title}</a></td>
+                      <td>{n(p.qty)} {p.unit_label}</td>
+                      <td>{p.sid ? `F-${String(p.sid).padStart(3, '0')} · ${p.name}` : '-'}{p.hotel_delivery_days ? ` · hôtel en ${p.hotel_delivery_days} j` : ''}</td>
+                      <td className="text-sm">{p.contact_name ? `${p.contact_name} : ` : ''}{p.contact ?? '-'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Section>
+        </div>
+      )}
       <div className="mb-6 grid gap-4 sm:grid-cols-4">
         <div className="card p-4"><div className="muted">Kilos réservés</div><div className="text-xl font-bold">{kg(t.reserved_kg)} / {kg(t.capacity_kg)}</div></div>
         <div className="card p-4"><div className="muted">À encaisser</div><div className="text-xl font-bold">{da(sum('total_client_da'))}</div></div>
