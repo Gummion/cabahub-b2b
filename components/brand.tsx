@@ -8,11 +8,11 @@ export function Logo({ className = 'h-9' }: { className?: string }) {
 }
 
 const SERVICES: [string, string][] = [
-  ['/services#transport', 'Transport seul'],
-  ['/services#achat', 'Achat + transport'],
-  ['/voyages', 'Coin aéroport'],
+  ['/voyages', 'Départs'],
+  ['/demander', 'Obtenir un prix livré'],
+  ['/services', 'Comment ça marche'],
   ['/fournisseurs', 'Fournisseurs vérifiés'],
-  ['/demander', 'Demander un prix'],
+  ['/connexion', 'Suivre ma commande'],
 ];
 
 /**
@@ -33,7 +33,6 @@ export async function PublicHeader({ loggedIn }: { loggedIn: boolean }) {
             <Link href="/services" className="hover:text-white">Nos services</Link>
             <Link href="/comment-acheter" className="hover:text-white">Comment acheter</Link>
             <Link href="/inscription?role=importer" className="hover:text-white">Devenir importateur</Link>
-            {!loggedIn && <Link href="/connexion" className="hover:text-white">Suivre ma commande</Link>}
           </nav>
         </div>
       </div>
@@ -81,7 +80,7 @@ export async function PublicHeader({ loggedIn }: { loggedIn: boolean }) {
               <span aria-hidden>☰</span> Toutes les catégories
             </summary>
             <div className="absolute left-0 top-full z-40 mt-1 w-72 rounded-xl bg-white p-2 shadow-xl ring-1 ring-slate-200">
-              {categories.length === 0 && <p className="p-3 text-ink-soft">Le catalogue arrive.</p>}
+              {categories.length === 0 && <p className="p-3 text-ink-soft">Pas encore de catégories : voir tout le catalogue.</p>}
               {categories.map((c) => (
                 <Link key={c.name} href={`/produits?categorie=${encodeURIComponent(c.name)}`} className="flex items-center justify-between gap-2 rounded-lg px-3 py-2 hover:bg-slate-50">
                   <span className="flex items-center gap-2"><span aria-hidden>{catIcon(c.name)}</span>{c.name}</span>

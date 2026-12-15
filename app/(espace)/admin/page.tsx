@@ -42,7 +42,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
     ['Litiges à trancher', c.litiges, '/admin/commandes?statut=disputed'],
     ['Paiements contestés', c.paiements_contestes, '/admin/commandes?statut=disputed'],
     ['Commandes sans importateur depuis 48 h', c.sans_importateur, '/admin/commandes?statut=open'],
-    ['Demandes de prix', c.prix, '/admin/demandes-prix'],
+    ['Changements de tarif', c.prix, '/admin/demandes-prix'],
     ['Demandes de partage de coordonnées', c.contacts, '/admin/contacts'],
     ['Règlements importateurs à valider', c.reglements, '/admin/soldes'],
     ['Voyages à valider', c.voyages, '/admin/voyages'],

@@ -6,6 +6,7 @@ export type Row = Record<string, any>;
 type Runner = (text: string, params: unknown[]) => Promise<Row[]>;
 
 let runner: Runner;
+let txRunner: (qs: { text: string; params: unknown[] }[]) => Promise<Row[][]>;
 
 if (process.env.LOCAL_PG_URL) {
   // Local testing only: plain Postgres protocol (e.g. PGlite socket server).
@@ -13,9 +14,30 @@ if (process.env.LOCAL_PG_URL) {
   const { Pool } = require('pg');
   const pool = new Pool({ connectionString: process.env.LOCAL_PG_URL, max: 1 });
   runner = async (text, params) => (await pool.query(text, params)).rows;
+  txRunner = async (qs) => {
+    const c = await pool.connect();
+    try {
+      await c.query('BEGIN');
+      const out: Row[][] = [];
+      for (const x of qs) out.push((await c.query(x.text, x.params)).rows);
+      await c.query('COMMIT');
+      return out;
+    } catch (e) {
+      await c.query('ROLLBACK').catch(() => {});
+      throw e;
+    } finally {
+      c.release();
+    }
+  };
 } else {
   const client = neon(process.env.DATABASE_URL!);
   runner = async (text, params) => (await client.query(text, params)) as Row[];
+  txRunner = async (qs) => (await client.transaction(qs.map((x) => client.query(x.text, x.params)))) as Row[][];
+}
+
+/** Plusieurs requêtes dans une seule transaction (tout ou rien). */
+export async function tx(qs: { text: string; params: unknown[] }[]): Promise<Row[][]> {
+  return txRunner(qs);
 }
 
 /** Tagged-template query: q`select * from users where id = ${id}` */

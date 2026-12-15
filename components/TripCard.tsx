@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Row } from '@/lib/db';
 import { d, kg, n } from '@/lib/format';
 import { Badge } from './ui';
+import { tripState } from '@/lib/tripStatus';
 
 export function TripCard({ t, clientRate, href }: { t: Row; clientRate?: number; href?: string }) {
   const left = Math.max(0, Number(t.capacity_kg) - Number(t.reserved_kg));
@@ -13,8 +14,8 @@ export function TripCard({ t, clientRate, href }: { t: Row; clientRate?: number;
           <div className="text-lg font-semibold">
             {t.origin_city} <span className="text-ink-soft">→</span> {t.dest_city}
           </div>
-          <div className="muted">
-            Départ {d(t.depart_date)} · arrivée {d(t.arrive_date)}
+          <div className="muted text-sm">
+            Dépôt avant le <b className="text-ink">{d(t.order_deadline)}</b> · arrivée en Algérie le <b className="text-ink">{d(t.arrive_date)}</b>
           </div>
         </div>
         {clientRate != null && (
@@ -34,18 +35,22 @@ export function TripCard({ t, clientRate, href }: { t: Row; clientRate?: number;
         </div>
       </div>
       <div className="mt-4 flex flex-wrap gap-1.5">
+        {(() => {
+          const st = tripState(t);
+          return <Badge tone={st.bookable ? 'green' : st.key === 'complet' ? 'red' : 'gray'}>{st.label}</Badge>;
+        })()}
         {t.accepts_transport && <Badge tone="blue">📦 Transport seul</Badge>}
         {t.accepts_buy && <Badge tone="amber">🛒 Achat + transport</Badge>}
         {t.importer_verified && <Badge tone="green">Importateur vérifié</Badge>}
         {t.importer_rating && <Badge tone="amber">★ {t.importer_rating}</Badge>}
       </div>
       <div className="mt-3 text-xs text-ink-soft">
-        Commandes jusqu’au {d(t.order_deadline)} · Importateur CB-{String(t.importer_id).padStart(3, '0')}
+        Voyage de l’importateur : départ d’Algérie le {d(t.depart_date)} · Importateur CB-{String(t.importer_id).padStart(3, '0')}
         {Number(t.importer_trips) > 0 && ` · ${t.importer_trips} voyage(s) réalisé(s)`}
       </div>
       {href && (
         <Link href={href} className="btn-primary mt-4">
-          Commander sur ce voyage
+          {tripState(t).bookable ? 'Réserver sur ce départ' : 'Voir le départ'}
         </Link>
       )}
     </div>

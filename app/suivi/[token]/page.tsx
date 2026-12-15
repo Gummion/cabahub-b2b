@@ -43,6 +43,11 @@ export default async function Suivi({ params, searchParams }: { params: Promise<
             {o.depart_date && <> · départ {d(o.depart_date)}, arrivée prévue {d(o.arrive_date)}</>}
             {o.flight_number && <> · vol {o.flight_number}</>}
           </p>
+          {o.status === 'cancelled' && (
+            <div role="alert" className="mt-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-900 ring-1 ring-rose-200">
+              <b>Commande annulée.</b> N’effectuez plus aucun paiement, ni à l’importateur ni au fournisseur. Si vous aviez déjà payé, CabaHub vous contacte pour le traitement.
+            </div>
+          )}
           <ol className="mt-6 space-y-3">
             {flow.map((s, i) => {
               const ev = events.filter((e) => e.status === s).at(-1);

@@ -6,7 +6,7 @@ import { qp } from '@/lib/db';
 import { dt } from '@/lib/format';
 import { SITE_URL, waLink } from '@/lib/site';
 
-export const metadata = { title: 'Demandes par lien' };
+export const metadata = { title: 'Demandes de devis' };
 const ST: Record<string, [string, string]> = { new: ['Nouvelle', 'amber'], in_progress: ['En cours', 'blue'], quoted: ['Produit créé', 'green'], refused: ['Refusée', 'red'] };
 
 export default async function ProductRequests({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
@@ -18,7 +18,7 @@ export default async function ProductRequests({ searchParams }: { searchParams: 
   );
   return (
     <>
-      <PageHeader title="Demandes de produits par lien" subtitle="Les clients envoient un lien ou une photo. Vous vérifiez le fournisseur, créez le produit avec son prix tout compris, puis vous les prévenez sur WhatsApp." />
+      <PageHeader title="Demandes de devis" subtitle="Les clients envoient un lien ou une photo. Vous vérifiez le fournisseur, créez le produit avec son prix tout compris, puis vous les prévenez sur WhatsApp." />
       <Flash sp={sp} />
       {rows.length === 0 && <div className="card p-8 text-center muted">Aucune demande pour l’instant.</div>}
       <div className="grid gap-3">

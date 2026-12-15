@@ -1,4 +1,5 @@
 'use server';
+import { tripState } from '@/lib/tripStatus';
 
 import { orderMetaData, requestUser, sendMetaEvent } from '@/lib/meta';
 import { revalidatePath } from 'next/cache';
@@ -6,7 +7,7 @@ import { redirect } from 'next/navigation';
 import bcrypt from 'bcryptjs';
 import { createSession, getUser, isAdmin, requireUser } from '@/lib/auth';
 import { PLATFORMS, productContext, quote } from '@/lib/catalog';
-import { one, qp, Row } from '@/lib/db';
+import { one, qp, Row, tx } from '@/lib/db';
 import { ORDER_STATUS } from '@/lib/format';
 import { addEvent, canView, ensurePayments, loadOrder, nextStatus, recalc, tripRemainingKg } from '@/lib/orders';
 import { computeTotals, getSettings, importerBalance, resolvePricing } from '@/lib/pricing';
@@ -67,7 +68,7 @@ async function insertOrder(fd: FormData, ctx: OrderCtx) {
     trip = await one('SELECT * FROM trips WHERE id = $1', [tripId]);
     if (!trip || trip.status !== 'published') fail(formPath, 'Ce voyage n’est plus disponible.');
     routeId = trip.route_id;
-    if (new Date(trip.order_deadline) < new Date(new Date().toISOString().slice(0, 10))) fail(formPath, 'La date limite de commande de ce voyage est passée.');
+    if (!tripState(trip).bookable) fail(formPath, tripState(trip).key === 'complet' ? 'Ce départ est complet.' : 'Ce départ n’est plus réservable (date limite de dépôt passée ou départ fermé).');
     if (type === 'transport' && !trip.accepts_transport) fail(formPath, 'Ce voyage n’accepte pas le transport seul.');
     if (type !== 'transport' && !trip.accepts_buy) fail(formPath, 'Ce voyage n’accepte pas les achats.');
   }
@@ -107,19 +108,29 @@ async function insertOrder(fd: FormData, ctx: OrderCtx) {
     if (Number(used?.s ?? 0) + goods > cap) fail(formPath, `Le budget d’achat restant sur ce voyage est de ${Math.max(0, cap - Number(used?.s ?? 0))} ${pricing.currency}.`);
   }
   const t = computeTotals(pricing, { type, weightKg: weight, goodsForeign: goods });
-  const o = await one(
-    `INSERT INTO orders (number, public_token, client_id, route_id, trip_id, importer_id, type, status, est_weight_kg, goods_est_foreign,
+  // Réservation atomique des kilos : verrou par voyage, puis insertion seulement s’il reste la place.
+  const ins = `INSERT INTO orders (number, public_token, client_id, route_id, trip_id, importer_id, type, status, est_weight_kg, goods_est_foreign,
        currency, rate_da, importer_rate_da, margin_pct, purchase_pct, purchase_min_da, service_fee_da, min_kg,
        total_client_da, importer_earn_da, cabahub_da, delivery_code, supplier_info, notes, created_by)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,'open',$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24) RETURNING id`,
-    [
-      'TMP-' + randomToken(6), randomToken(12), clientId, routeId, trip?.id ?? null, trip?.importer_id ?? null, type, weight, goods,
-      pricing.currency, pricing.rateDa, pricing.importerRateDa, pricing.marginPct, pricing.purchasePct, pricing.purchaseMinDa,
-      pricing.serviceFeeDa, pricing.minKg, t.total, t.importerEarn, t.cabahub, code4(),
-      str(fd.get('supplier_info')) || null, str(fd.get('notes')) || null, ctx.actorId,
-    ],
-  );
-  const id = o!.id as number;
+     SELECT $1,$2,$3,$4,$5::int,$6,$7,'open',$8::numeric,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24
+     WHERE $5::int IS NULL OR (SELECT t.capacity_kg - COALESCE((SELECT SUM(COALESCE(final_weight_kg, est_weight_kg)) FROM orders
+             WHERE trip_id = t.id AND status <> 'cancelled'), 0) FROM trips t WHERE t.id = $5::int) >= $8::numeric
+     RETURNING id`;
+  const insParams = [
+    'TMP-' + randomToken(6), randomToken(12), clientId, routeId, trip?.id ?? null, trip?.importer_id ?? null, type, weight, goods,
+    pricing.currency, pricing.rateDa, pricing.importerRateDa, pricing.marginPct, pricing.purchasePct, pricing.purchaseMinDa,
+    pricing.serviceFeeDa, pricing.minKg, t.total, t.importerEarn, t.cabahub, code4(),
+    str(fd.get('supplier_info')) || null, str(fd.get('notes')) || null, ctx.actorId,
+  ];
+  const res = trip
+    ? await tx([
+        { text: 'SELECT pg_advisory_xact_lock(7300000 + $1::int)', params: [trip.id] },
+        { text: ins, params: insParams },
+      ])
+    : [[], await qp(ins, insParams)];
+  const o = res[1][0];
+  if (!o) fail(formPath, 'Il ne reste pas assez de kilos sur ce voyage : un autre client vient de réserver. Choisissez un poids plus petit ou un autre départ.');
+  const id = o.id as number;
   const number = 'CB-' + String(id).padStart(5, '0');
   if (type === 'buy_advance') await qp('UPDATE orders SET advance_pct = $1 WHERE id = $2', [pricing.advancePct ?? 70, id]);
   await qp(

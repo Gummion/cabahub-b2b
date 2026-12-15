@@ -50,7 +50,7 @@ export default async function Home() {
                   </Link>
                 </li>
               ))}
-              {nav.categories.length === 0 && <li className="px-3 py-2 text-sm text-ink-soft">Le catalogue arrive.</li>}
+              {nav.categories.length === 0 && <li><Link href="/produits" className="block rounded-lg px-3 py-2 text-sm hover:bg-brand-50">Tout le catalogue</Link></li>}
               <li><Link href="/demander" className="mt-1 flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-50">🔗 Autre produit ? Envoyez le lien</Link></li>
             </ul>
             <div className="mx-3 my-2 border-t border-slate-100" />
@@ -80,23 +80,25 @@ export default async function Home() {
                 Des micro-importateurs vérifiés voyagent chaque semaine. Choisissez ce dont vous avez besoin :
               </p>
               <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                <Link href="/services#transport" className="group rounded-xl bg-white/[.07] p-4 ring-1 ring-white/15 transition hover:bg-white/[.12]">
+                <Link href="/voyages" className="group rounded-xl bg-white/[.07] p-4 ring-1 ring-white/15 transition hover:bg-white/[.12]">
                   <div className="flex items-center justify-between">
                     <span className="text-2xl" aria-hidden>📦</span>
                     <span className="flap text-[10px] text-sky-300">Service 1</span>
                   </div>
                   <div className="h-display mt-2 text-xl">Transport seul</div>
-                  <p className="mt-1 text-sm text-white/65">J’ai déjà la marchandise. Je réserve des kilos{cheapest != null && <> dès <b className="text-white">{n(cheapest)} DA/kg</b></>}.</p>
-                  <span className="mt-2 inline-block text-sm font-semibold text-sky-300 group-hover:underline">Réserver des kilos →</span>
+                  <p className="mt-1 text-sm text-white/65">J’ai déjà la marchandise ou j’ai payé mon fournisseur{cheapest != null && <>. Dès <b className="text-white">{n(cheapest)} DA/kg</b></>}.</p>
+                  <span className="mt-3 inline-flex rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-ink group-hover:bg-sky-50">Réserver un transport →</span>
+                  <span className="mt-2 block text-xs font-semibold text-sky-200">0 DA aujourd’hui · paiement à la remise</span>
                 </Link>
-                <Link href="/services#achat" className="group rounded-xl bg-signal p-4 text-ink transition hover:brightness-95">
+                <Link href="/demander" className="group rounded-xl bg-signal p-4 text-ink transition hover:brightness-95">
                   <div className="flex items-center justify-between">
                     <span className="text-2xl" aria-hidden>🛒</span>
                     <span className="flap text-[10px] text-ink/60">Service 2</span>
                   </div>
                   <div className="h-display mt-2 text-xl">Achat + transport</div>
-                  <p className="mt-1 text-sm text-ink/75">CabaHub achète, contrôle et livre. Prix tout compris en dinars, {pct} % d’acompte.</p>
-                  <span className="mt-2 inline-block text-sm font-semibold group-hover:underline">Voir les produits →</span>
+                  <p className="mt-1 text-sm text-ink/75">Envoyez un lien, une photo ou une référence : CabaHub achète, contrôle et livre. Prix tout compris en dinars.</p>
+                  <span className="mt-3 inline-flex rounded-lg bg-ink px-3 py-1.5 text-sm font-semibold text-white">Obtenir un prix livré →</span>
+                  <span className="mt-2 block text-xs font-semibold text-ink/70">{pct} % à payer à l’achat · {100 - pct} % à la remise</span>
                 </Link>
               </div>
             </div>
@@ -181,7 +183,7 @@ export default async function Home() {
             )}
             {products.length === 0 ? (
               <div className="mt-6 rounded-xl bg-slate-50 p-8 text-center muted">
-                Les premiers produits arrivent. Vous avez vu un produit en Chine ? <Link href="/demander" className="link">Envoyez-nous le lien</Link> : nous vérifions le fournisseur et vous donnons le prix livré.
+                Vous cherchez un produit précis ? <Link href="/demander" className="link">Envoyez-nous le lien ou une photo</Link> : nous vérifions le fournisseur et vous donnons le prix livré.
               </div>
             ) : (
               <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">

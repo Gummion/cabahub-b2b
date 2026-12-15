@@ -24,7 +24,7 @@ const TRIP_SELECT = `
 
 export async function publicTrips(routeId?: number): Promise<Row[]> {
   return qp(
-    `${TRIP_SELECT} WHERE t.status = 'published' AND t.order_deadline >= CURRENT_DATE ${routeId ? 'AND t.route_id = $1' : ''}
+    `${TRIP_SELECT} WHERE t.status = 'published' AND t.order_deadline >= (now() AT TIME ZONE 'Africa/Algiers')::date ${routeId ? 'AND t.route_id = $1' : ''}
      ORDER BY t.depart_date ASC LIMIT 60`,
     routeId ? [routeId] : [],
   );

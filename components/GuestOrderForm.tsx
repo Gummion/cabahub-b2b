@@ -132,9 +132,9 @@ export function GuestOrderForm({
           </details>
           {type === 'buy_advance' && (
             <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-900 ring-1 ring-amber-200">
-              <b>Important :</b> avant l’achat, vous payez à l’importateur la <b>totalité de la marchandise</b> (articles et frais sur place) et la
-              commission d’achat. Il achète seulement après avoir confirmé votre paiement, et vous envoie le ticket de caisse. Le transport se
-              paie à la remise.
+              <b>Important :</b> avant l’achat, vous versez à l’importateur un <b>acompte de {pricing.advancePct ?? 70} % du total</b> (marchandise,
+              frais sur place, commission, transport et service). Il achète seulement après avoir confirmé votre acompte, et vous envoie le ticket
+              de caisse. Le <b>solde de {100 - (pricing.advancePct ?? 70)} %</b> se paie à la remise.
             </p>
           )}
         </div>
@@ -175,12 +175,20 @@ export function GuestOrderForm({
         )}
         <div className="flex justify-between"><span className="text-ink-soft">Frais de service</span><span>{fmt(totals.serviceFee)}</span></div>
         <div className="mt-2 flex justify-between border-t border-slate-200 pt-2 text-lg font-bold"><span>Total estimé</span><span className="text-brand-600">{fmt(totals.total)}</span></div>
-        {type === 'buy_advance' && (
-          <div className="mt-2 space-y-1 rounded-lg bg-white p-2 text-xs ring-1 ring-slate-200">
-            <div className="flex justify-between"><span>1. Acompte de {pricing.advancePct ?? 70} % avant l’achat</span><b>{fmt(totals.goodsPayment)}</b></div>
-            <div className="flex justify-between"><span>2. Solde de {100 - (pricing.advancePct ?? 70)} % à la remise</span><b>{fmt(totals.total - totals.goodsPayment)}</b></div>
-          </div>
-        )}
+        <div className="mt-2 space-y-1 rounded-lg bg-white p-2 text-sm ring-1 ring-slate-200" aria-live="polite">
+          {type === 'buy_advance' ? (
+            <>
+              <div className="flex justify-between"><span>À payer à l’achat <span className="text-ink-soft">(acompte {pricing.advancePct ?? 70} %, à l’importateur)</span></span><b>{fmt(totals.goodsPayment)}</b></div>
+              <div className="flex justify-between"><span>À la remise <span className="text-ink-soft">(solde {100 - (pricing.advancePct ?? 70)} %)</span></span><b>{fmt(totals.total - totals.goodsPayment)}</b></div>
+            </>
+          ) : (
+            <>
+              <div className="flex justify-between"><span>À payer aujourd’hui</span><b className="text-emerald-700">0 DA</b></div>
+              <div className="flex justify-between"><span>À la remise <span className="text-ink-soft">(à l’importateur, selon le poids pesé)</span></span><b>{fmt(totals.total)}</b></div>
+              {type === 'buy_paid' && <div className="text-xs text-ink-soft">Le produit est réglé par vous directement au fournisseur, en dehors de CabaHub.</div>}
+            </>
+          )}
+        </div>
       </div>
 
       <label className="flex items-start gap-2 text-sm">

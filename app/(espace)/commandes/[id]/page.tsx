@@ -78,8 +78,28 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
     <a href={`/api/files/${fid}`} target="_blank" className="link text-xs">{name}</a>
   );
 
+  const cancelEvent = o.status === 'cancelled' ? [...events].reverse().find((e) => e.status === 'cancelled') : null;
+  const paidSomething = payments.some((p) => ['confirmed', 'proof_sent', 'disputed'].includes(p.status));
+
   return (
     <>
+      {o.status === 'cancelled' && (
+        <div role="alert" className="mb-5 rounded-xl bg-rose-50 p-4 text-sm text-rose-900 ring-1 ring-rose-200">
+          <div className="font-semibold">Commande annulée{cancelEvent?.created_at ? ` le ${d(cancelEvent.created_at)}` : ''} : n’effectuez plus aucun paiement, ni à l’importateur ni au fournisseur.</div>
+          {cancelEvent?.note && cancelEvent.note !== 'Commande annulée' && <p className="mt-1">Motif : {cancelEvent.note}</p>}
+          <p className="mt-1">
+            {paidSomething
+              ? 'Un paiement a déjà été déclaré sur cette commande : CabaHub vous contacte pour son traitement (remboursement ou report sur une nouvelle commande).'
+              : 'Aucun paiement n’a été enregistré sur cette commande.'}{' '}
+            Les instructions d’achat et de paiement ne sont plus actives.
+          </p>
+          {isClient && (
+            <Link href={o.product_id ? '/produits' : o.trip_id ? `/voyages/${o.trip_id}` : '/client/commandes/nouvelle'} className="btn-secondary btn-sm mt-3">
+              Refaire une demande
+            </Link>
+          )}
+        </div>
+      )}
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-2">
@@ -298,7 +318,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
               L’importateur avance {n(t.goodsDa - t.goodsPayment)} DA, récupérés avec le solde à la remise.
             </div>
           )}
-          {selfBuy && (isClient || admin) && (
+          {selfBuy && (isClient || admin) && o.status !== 'cancelled' && (
             <SelfBuyKit
               orderNumber={o.number}
               confirmed={selfBuyOpen}

@@ -8,6 +8,7 @@ import { getUser } from '@/lib/auth';
 import { d, kg, n } from '@/lib/format';
 import { getSettings, resolvePricing } from '@/lib/pricing';
 import { tripsWhere } from '@/lib/queries';
+import { tripState } from '@/lib/tripStatus';
 import { one } from '@/lib/db';
 import { WILAYAS } from '@/lib/wilayas';
 import { ProductCard } from '@/components/ProductCard';
@@ -42,7 +43,7 @@ export default async function TripLanding({
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const [t, user, settings] = await Promise.all([loadTrip(id), getUser(), getSettings()]);
   const left = t ? Math.max(0, Number(t.capacity_kg) - Number(t.reserved_kg)) : 0;
-  const open = !!t && t.status === 'published' && new Date(t.order_deadline) >= new Date(new Date().toISOString().slice(0, 10)) && left >= 1;
+  const open = !!t && tripState(t).bookable;
   const pricing = t ? await resolvePricing({ routeId: t.route_id, importerId: t.importer_id, clientId: null, settings }) : null;
   const perKg = pricing ? Math.round(pricing.importerRateDa * (1 + pricing.marginPct / 100)) : 0;
   let buyLeft = 0;
@@ -86,16 +87,18 @@ export default async function TripLanding({
                 {t.origin_city} → {t.dest_city}
               </h1>
               <p className="mt-2 text-white/90">
-                Départ le {d(t.depart_date)} · arrivée prévue le {d(t.arrive_date)}
+                Colis à déposer à {t.origin_city} avant le <b>{d(t.order_deadline)}</b> · arrivée estimée en Algérie le <b>{d(t.arrive_date)}</b>
               </p>
+              <p className="mt-1 text-xs text-white/70">Voyage de l’importateur : départ d’Algérie le {d(t.depart_date)}{t.handover_place ? ` · remise : ${t.handover_place}` : ''}</p>
               <div className="mt-5 flex flex-wrap items-end gap-x-6 gap-y-3">
                 <div>
                   <div className="text-4xl font-extrabold">{n(perKg)} DA</div>
                   <div className="text-sm text-white/80">par kg, tout compris</div>
                 </div>
                 <div className="rounded-xl bg-white/15 px-3 py-2 text-sm">
-                  ⏳ Commandes jusqu’au <b>{d(t.order_deadline)}</b>
+                  {open ? <>✅ Réservable jusqu’au <b>{d(t.order_deadline)}</b></> : <>⛔ {tripState(t).label}</>}
                 </div>
+                <div className="rounded-xl bg-white px-3 py-2 text-sm font-semibold text-ink">Transport : 0 DA à payer aujourd’hui · tout à la remise</div>
               </div>
               <div className="mt-5">
                 <div className="flex justify-between text-sm text-white/85">

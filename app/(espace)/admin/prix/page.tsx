@@ -12,9 +12,9 @@ function RouteRow({ r, currencies }: { r?: Row; currencies: Row[] }) {
   return (
     <form action={saveRoute} className="grid items-end gap-2 rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200 md:grid-cols-[1.2fr_1fr_1fr_0.8fr_1fr_0.8fr_0.8fr_0.9fr_auto_auto]">
       <input type="hidden" name="id" value={r?.id ?? ''} />
-      <label className="block"><span className="text-xs text-ink-soft">Départ</span><input name="origin_city" defaultValue={r?.origin_city ?? ''} placeholder="Ville" className="input" /></label>
+      <label className="block"><span className="text-xs text-ink-soft">Ville de réception des colis (étranger)</span><input name="origin_city" defaultValue={r?.origin_city ?? ''} placeholder="Ville" className="input" /></label>
       <label className="block"><span className="text-xs text-ink-soft">Pays</span><input name="origin_country" defaultValue={r?.origin_country ?? ''} placeholder="Pays" className="input" /></label>
-      <label className="block"><span className="text-xs text-ink-soft">Arrivée</span><input name="dest_city" defaultValue={r?.dest_city ?? 'Alger'} className="input" /></label>
+      <label className="block"><span className="text-xs text-ink-soft">Ville d’arrivée en Algérie</span><input name="dest_city" defaultValue={r?.dest_city ?? 'Alger'} className="input" /></label>
       <label className="block"><span className="text-xs text-ink-soft">Devise</span>
         <select name="currency" defaultValue={r?.currency ?? 'EUR'} className="input">{currencies.map((c) => <option key={c.code}>{c.code}</option>)}</select>
       </label>
@@ -69,9 +69,9 @@ export default async function Prix({ searchParams }: { searchParams: Promise<Rec
                     </div>
                     {r.proposal_note && <p className="mt-1 text-sm italic">« {r.proposal_note} »</p>}
                     <div className="mt-3 grid items-end gap-2 md:grid-cols-[1fr_1fr_1fr_0.8fr_1fr_0.8fr_0.8fr_0.9fr]">
-                      <label className="block"><span className="text-xs text-ink-soft">Départ</span><input name="origin_city" defaultValue={r.origin_city} className="input" /></label>
+                      <label className="block"><span className="text-xs text-ink-soft">Ville de réception des colis (étranger)</span><input name="origin_city" defaultValue={r.origin_city} className="input" /></label>
                       <label className="block"><span className="text-xs text-ink-soft">Pays</span><input name="origin_country" defaultValue={r.origin_country} className="input" /></label>
-                      <label className="block"><span className="text-xs text-ink-soft">Arrivée</span><input name="dest_city" defaultValue={r.dest_city} className="input" /></label>
+                      <label className="block"><span className="text-xs text-ink-soft">Ville d’arrivée en Algérie</span><input name="dest_city" defaultValue={r.dest_city} className="input" /></label>
                       <label className="block"><span className="text-xs text-ink-soft">Devise</span><select name="currency" defaultValue={r.currency} className="input">{currencies.map((c) => <option key={c.code}>{c.code}</option>)}</select></label>
                       <label className="block"><span className="text-xs text-ink-soft">Tarif importateur DA/kg</span><input name="importer_rate_da" defaultValue={r.proposed_rate_da ?? ''} className="input" /></label>
                       <label className="block"><span className="text-xs text-ink-soft">Marge %</span><input name="margin_pct" placeholder="défaut" className="input" /></label>

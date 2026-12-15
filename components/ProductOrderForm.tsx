@@ -164,14 +164,15 @@ export function ProductOrderForm({
           <div className="mt-3 space-y-2 rounded-lg bg-white p-3 ring-1 ring-slate-200">
             <div className="text-xs font-semibold uppercase tracking-wide text-ink-soft">Ce que vous payez, et à qui</div>
             <div className="flex justify-between gap-3"><span><b>1.</b> Au fournisseur, directement par vous (prix affiché par le fournisseur, hors frais de votre banque)</span><b className="shrink-0">≈ {num2(goodsForeign)} {calc.priceCurrency}</b></div>
-            <div className="flex justify-between gap-3"><span><b>2.</b> À la remise ({deliveryDate}) : transport + service CabaHub</span><b className="shrink-0">{fmt(q.t.total)}</b></div>
+            <div className="flex justify-between gap-3"><span><b>2.</b> À payer à CabaHub aujourd’hui</span><b className="shrink-0 text-emerald-700">0 DA</b></div>
+            <div className="flex justify-between gap-3"><span><b>3.</b> À la remise ({deliveryDate}) : transport + service, à l’importateur</span><b className="shrink-0">{fmt(q.t.total)}</b></div>
             <p className="text-xs text-ink-soft">Le prix du fournisseur peut changer : vous le confirmez avec lui avant de payer. CabaHub n’encaisse jamais la marchandise et n’est pas responsable du paiement que vous faites au fournisseur.</p>
           </div>
         ) : (
           <div className="mt-3 space-y-2 rounded-lg bg-white p-3 ring-1 ring-slate-200">
             <div className="text-xs font-semibold uppercase tracking-wide text-ink-soft">Vous payez en 2 fois, jamais sur le site</div>
-            <div className="flex justify-between gap-3"><span><b>1.</b> Acompte de {calc.pricing.advancePct ?? 70} % avant l’achat ({deadline}), à l’importateur</span><b className="shrink-0">{fmt(before)}</b></div>
-            <div className="flex justify-between gap-3"><span><b>2.</b> Solde de {100 - (calc.pricing.advancePct ?? 70)} % à la remise ({deliveryDate})</span><b className="shrink-0">{fmt(after)}</b></div>
+            <div className="flex justify-between gap-3"><span><b>1.</b> À payer à l’achat ({deadline}) : acompte {calc.pricing.advancePct ?? 70} %, à l’importateur</span><b className="shrink-0">{fmt(before)}</b></div>
+            <div className="flex justify-between gap-3"><span><b>2.</b> À la remise ({deliveryDate}) : solde {100 - (calc.pricing.advancePct ?? 70)} %</span><b className="shrink-0">{fmt(after)}</b></div>
           </div>
         )}
       </div>
@@ -191,7 +192,7 @@ export function ProductOrderForm({
         <input type="checkbox" name="cgu" required className="mt-0.5 h-5 w-5 shrink-0 accent-brand-600" />
         <span>{self ? 'J’ai compris que je paie moi-même le fournisseur et que CabaHub ramène la marchandise.' : 'J’ai compris le prix et le paiement en 2 fois.'} J’accepte les conditions de CabaHub, qui m’appelle sur WhatsApp pour confirmer.</span>
       </label>
-      <button className="btn-primary w-full py-4 text-base">Commander · {fmt(q.t.total)}</button>
+      <button className="btn-primary w-full py-4 text-base">{self ? `Réserver le transport · 0 DA aujourd’hui` : `Commander · ${fmt(q.t.total)}`}</button>
       <p className="text-center text-xs text-ink-soft">Sans création de compte · Confirmation WhatsApp sous 24 h · Prix figé à la commande</p>
     </form>
   );

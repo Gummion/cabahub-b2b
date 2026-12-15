@@ -76,7 +76,7 @@ export default async function MyPrices({ searchParams }: { searchParams: Promise
           <form action={proposeRoute} className="space-y-3">
             <p className="muted">Vous voyagez vers une ville qui n’est pas dans la liste ? Proposez-la. CabaHub vérifie, fixe le prix pour tous les clients, puis l’ouvre à vos voyages.</p>
             <div className="grid grid-cols-2 gap-3">
-              <label className="block"><span className="label">Ville de départ</span><input name="origin_city" required className="input" placeholder="Guangzhou" /></label>
+              <label className="block"><span className="label">Ville de réception des colis (à l’étranger)</span><input name="origin_city" required className="input" placeholder="Guangzhou" /></label>
               <label className="block"><span className="label">Pays</span><input name="origin_country" required className="input" placeholder="Chine" /></label>
               <label className="block"><span className="label">Arrivée</span><input name="dest_city" defaultValue="Alger" className="input" /></label>
               <label className="block"><span className="label">Devise sur place</span>

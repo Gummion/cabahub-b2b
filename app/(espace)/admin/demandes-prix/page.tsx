@@ -6,7 +6,7 @@ import { requireAdmin } from '@/lib/auth';
 import { qp } from '@/lib/db';
 import { d, n, PRICE_FIELDS, REQ_STATUS } from '@/lib/format';
 
-export const metadata = { title: 'Demandes de prix' };
+export const metadata = { title: 'Changements de tarif' };
 
 export default async function PriceRequests({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const sp = await searchParams;
@@ -19,7 +19,7 @@ export default async function PriceRequests({ searchParams }: { searchParams: Pr
   );
   return (
     <>
-      <PageHeader title="Demandes de changement de prix" subtitle="Réponse attendue sous 48 h. Sans réponse, le prix de la grille s’applique." />
+      <PageHeader title="Changements de tarif" subtitle="Réponse attendue sous 48 h. Sans réponse, le prix de la grille s’applique." />
       <Flash sp={sp} />
       {rows.length === 0 ? <Empty title="Aucune demande" /> : (
         <div className="space-y-4">
