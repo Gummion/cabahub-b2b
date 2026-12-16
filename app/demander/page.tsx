@@ -4,7 +4,11 @@ import { Flash } from '@/components/ui';
 import { getUser } from '@/lib/auth';
 import { WILAYAS } from '@/lib/wilayas';
 
-export const metadata = { title: 'Demander un produit par lien' };
+export const metadata = {
+  title: 'Devis : envoyez un lien Alibaba, 1688 ou une photo, prix livré en Algérie',
+  description: 'Vous avez trouvé un produit en Chine ? Envoyez le lien, une photo ou la référence : CabaHub vérifie le fournisseur et vous donne le prix tout compris livré en Algérie, gratuitement.',
+  alternates: { canonical: '/demander' },
+};
 
 export default async function RequestProduct({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const sp = await searchParams;

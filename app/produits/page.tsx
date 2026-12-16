@@ -10,10 +10,22 @@ import { catIcon } from '@/lib/catIcons';
 import { qp } from '@/lib/db';
 
 export const dynamic = 'force-dynamic';
-export const metadata = {
-  title: 'Produits de Chine livrés en Algérie',
-  description: 'Produits sélectionnés par CabaHub chez des fournisseurs vérifiés : prix tout compris livré en Algérie, paiement en 2 fois, commande sans compte.',
-};
+export async function generateMetadata({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
+  const sp = await searchParams;
+  const cat = (sp.categorie ?? '').trim().slice(0, 80);
+  if (sp.q) return { title: `Recherche « ${sp.q.slice(0, 40)} »`, robots: { index: false, follow: true } };
+  if (cat)
+    return {
+      title: `${cat} en gros : importé de Chine, livré en Algérie`,
+      description: `${cat} chez des fournisseurs chinois vérifiés par CabaHub : prix en gros tout compris livré en Algérie, fiche technique, commande sans compte.`,
+      alternates: { canonical: `/produits?categorie=${encodeURIComponent(cat)}` },
+    };
+  return {
+    title: 'Catalogue B2B : produits et matières premières de Chine livrés en Algérie',
+    description: 'Produits et matières premières sélectionnés chez des fournisseurs vérifiés (Alibaba, 1688, Made-in-China) : prix en gros tout compris livré en Algérie, paiement en 2 fois, commande sans compte.',
+    alternates: { canonical: '/produits' },
+  };
+}
 
 export default async function Catalog({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const sp = await searchParams;

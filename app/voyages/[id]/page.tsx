@@ -25,9 +25,10 @@ async function loadTrip(id: string) {
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const t = await loadTrip((await params).id);
   if (!t) return { title: 'Voyage' };
-  const title = `${t.origin_city} → ${t.dest_city} le ${d(t.depart_date)}`;
+  const title = `Colis ${t.origin_city} → ${t.dest_city}, dépôt avant le ${d(t.order_deadline)}`;
   return {
     title,
+    alternates: { canonical: `/voyages/${t.id}` },
     description: `Réservez vos kilos ou faites acheter vos articles sur ce voyage ${t.origin_city} → ${t.dest_city}. Prix fixe, sans compte, paiement à la remise.`,
     openGraph: { title: `${title} · CabaHub`, images: ['/mascotte.png'] },
   };

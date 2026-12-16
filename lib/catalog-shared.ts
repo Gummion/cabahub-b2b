@@ -48,6 +48,7 @@ export function slugify(s: string) {
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-|-$/g, '')
+      .replace(/^(.{0,60})(-|$).*$/, '$1')
       .slice(0, 60) || 'produit'
   );
 }

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import { createProductRequest } from '@/app/actions/catalog';
 import { productOrder } from '@/app/actions/orders';
 import { Logo } from '@/components/brand';
@@ -14,6 +14,7 @@ import { catalogCards, PAY_METHODS, parseSpecs, PRODUCT_SELECT, productContext, 
 import { one } from '@/lib/db';
 import { d, n } from '@/lib/format';
 import { WILAYAS } from '@/lib/wilayas';
+import { breadcrumbLd, cleanTitle, clip, faqLd, JsonLd, SITE } from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,13 +22,36 @@ async function load(slug: string, preview = false) {
   return one(`${PRODUCT_SELECT} WHERE p.slug = $1 AND (p.status IN ('published','archived') OR $2)`, [slug, preview]);
 }
 
+/** Ancienne adresse (titre modifié) : on retrouve le produit par son numéro final et on redirige définitivement. */
+async function redirectOldSlug(slug: string) {
+  const id = Number(slug.match(/-(\d+)$/)?.[1] ?? 0);
+  if (!id) return;
+  const r = await one(`SELECT slug FROM products WHERE id = $1 AND status IN ('published','archived')`, [id]);
+  if (r && r.slug !== slug) permanentRedirect(`/produits/${r.slug}`);
+}
+
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const p = await load((await params).slug);
-  if (!p) return { title: 'Produit' };
+  if (!p) return { title: 'Produit', robots: { index: false } };
+  const name = cleanTitle(p.title);
+  let price = '';
+  try {
+    const ctx = await productContext(p);
+    if (ctx.calc) {
+      const ref = Math.max(ctx.calc.moq, Math.min(10, ctx.calc.maxUnits || ctx.calc.moq));
+      price = ` À partir de ${n(quote(ctx.calc, ref).perUnit)} DA / ${p.unit_label} livré en Algérie.`;
+    }
+  } catch {
+    /* prix indisponible */
+  }
+  const title = clip(`${name} en gros, livré en Algérie`, 70);
+  const description = clip(`${name}${p.category ? ` (${p.category})` : ''} : fournisseur vérifié par CabaHub, prix tout compris en dinars.${price} Fiche technique, commande sans compte, paiement en 2 fois.`, 160);
   return {
-    title: p.title,
-    description: `${p.title} : commandez depuis l’Algérie, prix tout compris livré, fournisseur vérifié par CabaHub, paiement en 2 fois.`,
-    openGraph: { title: `${p.title} · CabaHub`, images: p.images?.[0] ? [`/api/img/${p.images[0]}`] : ['/mascotte.png'] },
+    title,
+    description,
+    alternates: { canonical: `/produits/${p.slug}` },
+    robots: p.status === 'published' && p.supplier_validated ? undefined : { index: false },
+    openGraph: { type: 'website', title: `${name} · CabaHub B2B`, description, url: `/produits/${p.slug}`, images: p.images?.[0] ? [`/api/img/${p.images[0]}`] : ['/mascotte.png'] },
   };
 }
 
@@ -43,6 +67,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
   const user = await getUser();
   const admin = isAdmin(user);
   const p = await load(slug, admin);
+  if (!p) await redirectOldSlug(slug);
   if (!p || (p.trust_level === 'bloque' && !admin)) notFound();
   const ctx = await productContext(p);
   const preview = p.status !== 'published' || !p.supplier_validated;
@@ -60,10 +85,53 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
   const related = (await catalogCards('p.id <> $1 AND (p.category = $2 OR p.supplier_id = $3)', [p.id, p.category ?? '', p.supplier_id ?? 0], 4));
   const imp = trip ? `CB-${String(trip.importer_id).padStart(3, '0')}` : 'CabaHub du trajet';
   const fid = supplier ? `F-${String(supplier.id).padStart(3, '0')}` : '';
+  const faq: [string, string][] = [
+                  ['Puis-je acheter moi-même au fournisseur ?', 'Oui. Choisissez « J’achète moi-même depuis l’Algérie » en commandant. Après confirmation, CabaHub vous donne les coordonnées du fournisseur : vous le payez directement (carte internationale, virement), il livre l’importateur CabaHub en Chine, et nous ramenons la marchandise. Vous ne payez à CabaHub que le transport et le service, à la remise.'],
+                  [`Pourquoi un acompte de ${calc?.pricing.advancePct ?? 70} % ?`, 'L’importateur achète en Chine avec sa propre carte : votre acompte lui permet de payer le fournisseur. Vous le versez directement à l’importateur, jamais à CabaHub, et le reçu reste enregistré sur votre commande. Le solde se paie à la livraison.'],
+                  ['Je ne sais pas négocier ou payer un fournisseur chinois', 'Choisissez « CabaHub achète pour moi » : nous nous occupons de tout. Si vous achetez vous-même, demandez notre aide depuis votre commande : nous négocions, traduisons et vérifions la facture pour vous.'],
+                  ['Et si le produit n’est pas conforme ou indisponible ?', 'L’importateur envoie photos et ticket avant de ramener la marchandise. S’il manque quelque chose, vous choisissez : remplacement ou remboursement de la marchandise non achetée.'],
+                  ['Le prix peut-il changer ?', `Le prix est figé à la commande. Seul le transport suit le poids réel pesé au départ : si l’écart dépasse votre estimation, il vous est demandé d’accepter avant tout changement.`],
+                  ['Est-ce légal ?', 'Oui : les importateurs CabaHub exercent sous le statut de micro-importateur (auto-entrepreneur). CabaHub génère les documents d’achat, de déclaration et de remise.'],
+                  ['Comment suivre ma commande ?', 'Avec le lien de suivi reçu après la commande, ou dans votre espace client : achat, pesée, voyage, arrivée, remise.'],
+  ];
+  const name = cleanTitle(p.title);
+  const offerPrice = refQ ? refQ.perUnit : 0;
+  const productLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name,
+    description: clip(String(p.description ?? name), 500),
+    image: ((p.images ?? []) as number[]).slice(0, 5).map((i) => `${SITE}/api/img/${i}`),
+    sku: `P-${p.id}`,
+    category: p.category ?? undefined,
+    brand: { '@type': 'Brand', name: 'CabaHub B2B' },
+    ...(offerPrice
+      ? {
+          offers: {
+            '@type': 'Offer',
+            url: `${SITE}/produits/${p.slug}`,
+            priceCurrency: 'DZD',
+            price: offerPrice,
+            availability: open ? 'https://schema.org/InStock' : 'https://schema.org/PreOrder',
+            itemCondition: 'https://schema.org/NewCondition',
+            seller: { '@id': `${SITE}/#organisation` },
+            eligibleQuantity: { '@type': 'QuantitativeValue', minValue: calc?.moq ?? 1, unitText: p.unit_label },
+            areaServed: { '@type': 'Country', name: 'Algérie' },
+          },
+        }
+      : {}),
+  };
   const defaults = user?.role === 'client' ? { name: user.full_name || user.company, phone: (user.phone ?? '').replace('+213', '0'), wilaya: user.wilaya ?? undefined } : undefined;
 
   return (
     <div className="min-h-screen bg-slate-50 pb-24 lg:pb-0">
+      {!preview && (
+        <>
+          <JsonLd data={productLd} />
+          <JsonLd data={breadcrumbLd([['Accueil', '/'], ['Produits', '/produits'], ...(p.category ? [[p.category, `/produits?categorie=${encodeURIComponent(p.category)}`] as [string, string]] : []), [name, `/produits/${p.slug}`]])} />
+          <JsonLd data={faqLd(faq)} />
+        </>
+      )}
       {!preview && (
         <TrackEvent
           name="ViewContent"
@@ -269,15 +337,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
             <section className="card p-6">
               <h2 className="h2">Vos questions</h2>
               <div className="mt-3 divide-y divide-slate-200">
-                {[
-                  ['Puis-je acheter moi-même au fournisseur ?', 'Oui. Choisissez « J’achète moi-même depuis l’Algérie » en commandant. Après confirmation, CabaHub vous donne les coordonnées du fournisseur : vous le payez directement (carte internationale, virement), il livre l’importateur CabaHub en Chine, et nous ramenons la marchandise. Vous ne payez à CabaHub que le transport et le service, à la remise.'],
-                  [`Pourquoi un acompte de ${calc?.pricing.advancePct ?? 70} % ?`, 'L’importateur achète en Chine avec sa propre carte : votre acompte lui permet de payer le fournisseur. Vous le versez directement à l’importateur, jamais à CabaHub, et le reçu reste enregistré sur votre commande. Le solde se paie à la livraison.'],
-                  ['Je ne sais pas négocier ou payer un fournisseur chinois', 'Choisissez « CabaHub achète pour moi » : nous nous occupons de tout. Si vous achetez vous-même, demandez notre aide depuis votre commande : nous négocions, traduisons et vérifions la facture pour vous.'],
-                  ['Et si le produit n’est pas conforme ou indisponible ?', 'L’importateur envoie photos et ticket avant de ramener la marchandise. S’il manque quelque chose, vous choisissez : remplacement ou remboursement de la marchandise non achetée.'],
-                  ['Le prix peut-il changer ?', `Le prix est figé à la commande. Seul le transport suit le poids réel pesé au départ : si l’écart dépasse votre estimation, il vous est demandé d’accepter avant tout changement.`],
-                  ['Est-ce légal ?', 'Oui : les importateurs CabaHub exercent sous le statut de micro-importateur (auto-entrepreneur). CabaHub génère les documents d’achat, de déclaration et de remise.'],
-                  ['Comment suivre ma commande ?', 'Avec le lien de suivi reçu après la commande, ou dans votre espace client : achat, pesée, voyage, arrivée, remise.'],
-                ].map(([q, a]) => (
+                {faq.map(([q, a]) => (
                   <details key={q} className="group py-3">
                     <summary className="cursor-pointer list-none font-semibold"><span className="mr-2 text-brand-600 group-open:hidden">+</span><span className="mr-2 hidden text-brand-600 group-open:inline">−</span>{q}</summary>
                     <p className="muted mt-2">{a}</p>

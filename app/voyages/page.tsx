@@ -8,7 +8,11 @@ import { activeRoutes, publicTrips } from '@/lib/queries';
 import { n } from '@/lib/format';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Coin aéroport : prochains départs' };
+export const metadata = {
+  title: 'Prochains départs : transport de colis Chine, Turquie, Dubaï vers l’Algérie au kilo',
+  description: 'Les prochains voyages des micro-importateurs vérifiés : déposez vos colis à Guangzhou, Istanbul ou Dubaï, payez au kilo à la remise en Algérie. Prix fixe par trajet.',
+  alternates: { canonical: '/voyages' },
+};
 
 export default async function Voyages({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const sp = await searchParams;

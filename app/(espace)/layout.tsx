@@ -7,6 +7,8 @@ import { requireUser } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
+export const metadata = { robots: { index: false, follow: false } };
+
 export default async function EspaceLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
   if (user.must_change_password && !user.__viewAs) redirect('/premiere-connexion');

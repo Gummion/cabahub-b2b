@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import { breadcrumbLd, faqLd, JsonLd } from '@/lib/seo';
+import { slugify } from '@/lib/catalog-shared';
 import { PublicFooter, PublicHeader } from '@/components/brand';
 import { ServiceLanes } from '@/components/ServiceLanes';
 import { getUser } from '@/lib/auth';
@@ -8,7 +10,8 @@ import { activeRoutes } from '@/lib/queries';
 
 export const dynamic = 'force-dynamic';
 export const metadata = {
-  title: 'Nos services : transport seul ou achat + transport',
+  alternates: { canonical: '/services' },
+  title: 'Transport de colis au kilo ou achat en Chine : nos services Algérie',
   description: 'Transport au kilo de vos marchandises par des micro-importateurs vérifiés, ou achat complet par CabaHub chez un fournisseur vérifié avec livraison en Algérie.',
 };
 
@@ -38,6 +41,8 @@ export default async function Services() {
   return (
     <div className="bg-[#f3f5f7]">
       <PublicHeader loggedIn={!!user} />
+      <JsonLd data={faqLd(FAQ)} />
+      <JsonLd data={breadcrumbLd([['Accueil', '/'], ['Nos services', '/services']])} />
       <section className="bg-ink text-white">
         <div className="mx-auto max-w-7xl px-4 py-10 sm:py-14">
           <span className="flap text-xs text-signal">Nos services</span>
@@ -96,7 +101,7 @@ export default async function Services() {
             <ul className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {routes.map((r) => (
                 <li key={r.id}>
-                  <Link href={`/voyages?trajet=${r.id}`} className="flex items-center justify-between rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-slate-200 hover:ring-brand-300">
+                  <Link href={`/transport/${slugify(`${r.origin_city}-${r.dest_city}`)}-${r.id}`} className="flex items-center justify-between rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-slate-200 hover:ring-brand-300">
                     <span className="font-medium">{r.origin_city} → {r.dest_city}</span>
                     <span className="flap text-brand-700">{n(r.client_rate_da)} DA/kg</span>
                   </Link>

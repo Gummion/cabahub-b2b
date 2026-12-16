@@ -13,8 +13,10 @@ import { n } from '@/lib/format';
 import { publicNav } from '@/lib/nav';
 import { getSettings } from '@/lib/pricing';
 import { activeRoutes, publicTrips } from '@/lib/queries';
+import { JsonLd, ORG, SITE } from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
+export const metadata = { alternates: { canonical: '/' } };
 
 export default async function Home() {
   const [user, routes, trips, products, nav, suppliers, s, stats] = await Promise.all([
@@ -36,6 +38,23 @@ export default async function Home() {
   return (
     <div className="bg-[#f3f5f7]">
       <PublicHeader loggedIn={!!user} />
+      <JsonLd
+        data={{
+          '@context': 'https://schema.org',
+          '@graph': [
+            ORG,
+            {
+              '@type': 'WebSite',
+              '@id': `${SITE}/#site`,
+              url: SITE,
+              name: 'CabaHub B2B',
+              inLanguage: 'fr-DZ',
+              publisher: { '@id': `${SITE}/#organisation` },
+              potentialAction: { '@type': 'SearchAction', target: `${SITE}/produits?q={search_term_string}`, 'query-input': 'required name=search_term_string' },
+            },
+          ],
+        }}
+      />
       <main>
         {/* ── Rangée d’ouverture : catégories · bannière des deux services · compte ── */}
         <div className="mx-auto grid max-w-7xl gap-3 px-3 pt-3 sm:px-4 sm:pt-4 lg:grid-cols-[230px_1fr_260px]">

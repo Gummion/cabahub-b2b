@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { breadcrumbLd, faqLd, JsonLd } from '@/lib/seo';
 import { BuyModes } from '@/components/BuyModes';
 import { PublicFooter, PublicHeader } from '@/components/brand';
 import { getUser } from '@/lib/auth';
@@ -6,7 +7,8 @@ import { getSettings } from '@/lib/pricing';
 
 export const dynamic = 'force-dynamic';
 export const metadata = {
-  title: 'Comment acheter en Chine depuis l’Algérie',
+  title: 'Comment acheter en Chine depuis l’Algérie (Alibaba, 1688) : le guide',
+  alternates: { canonical: '/comment-acheter' },
   description: 'Deux façons d’acheter avec CabaHub : CabaHub achète pour vous (acompte puis solde à la livraison) ou vous achetez vous-même et nous ramenons la marchandise.',
 };
 
@@ -31,6 +33,8 @@ export default async function HowToBuy() {
   return (
     <div className="min-h-screen bg-slate-50">
       <PublicHeader loggedIn={!!user} />
+      <JsonLd data={faqLd(FAQ)} />
+      <JsonLd data={breadcrumbLd([['Accueil', '/'], ['Comment acheter', '/comment-acheter']])} />
       <section className="text-white" style={{ background: 'linear-gradient(135deg, #1463f3 0%, #0b3a9e 70%, #081f5c 100%)' }}>
         <div className="mx-auto max-w-5xl px-4 py-12">
           <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">Guide de l’acheteur</span>

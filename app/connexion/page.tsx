@@ -5,7 +5,7 @@ import { PublicHeader } from '@/components/brand';
 import { Flash } from '@/components/ui';
 import { getUser, homeFor } from '@/lib/auth';
 
-export const metadata = { title: 'Connexion' };
+export const metadata = { title: 'Connexion', robots: { index: false, follow: true } };
 
 export default async function Connexion({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const sp = await searchParams;

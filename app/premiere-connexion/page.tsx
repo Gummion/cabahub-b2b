@@ -4,7 +4,7 @@ import { PublicHeader } from '@/components/brand';
 import { Flash } from '@/components/ui';
 import { getUser, homeFor } from '@/lib/auth';
 
-export const metadata = { title: 'Choisissez votre mot de passe' };
+export const metadata = { title: 'Choisissez votre mot de passe', robots: { index: false, follow: false } };
 export const dynamic = 'force-dynamic';
 
 export default async function FirstLogin({ searchParams }: { searchParams: Promise<Record<string, string>> }) {

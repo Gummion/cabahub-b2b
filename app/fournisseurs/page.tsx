@@ -4,7 +4,11 @@ import { getUser } from '@/lib/auth';
 import { publicSuppliers } from '@/lib/catalog';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Fournisseurs vérifiés par CabaHub' };
+export const metadata = {
+  title: 'Fournisseurs chinois vérifiés pour l’Algérie',
+  description: 'Fournisseurs de Chine contrôlés par CabaHub (audit, ancienneté, avis) : achetez en gros en toute confiance, livré en Algérie.',
+  alternates: { canonical: '/fournisseurs' },
+};
 
 export default async function Suppliers() {
   const [user, sups] = await Promise.all([getUser(), publicSuppliers()]);
