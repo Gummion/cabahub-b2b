@@ -120,7 +120,7 @@ export async function register(fd: FormData) {
   await audit(u!.id, 'inscription', 'user', u!.id, { role });
   await notifyAdmins(`Nouvelle inscription ${role === 'importer' ? 'importateur' : 'client'} : ${company}`, `/admin/utilisateurs/${u!.id}`);
   await createSession(u!.id, role as Role);
-  redirect(homeFor(role) + '?ok=' + encodeURIComponent('Bienvenue sur CabaHub !'));
+  redirect(homeFor(role) + '?ok=' + encodeURIComponent('Bienvenue sur CabaHub !') + `&px=CompleteRegistration&pxid=reg-${role}-${Date.now()}`);
 }
 
 export async function updateProfile(fd: FormData) {

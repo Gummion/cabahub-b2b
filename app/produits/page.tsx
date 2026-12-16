@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { TrackEvent } from '@/components/MetaPixel';
 import { AutoSubmit } from '@/components/AutoSubmit';
 import { PublicFooter, PublicHeader } from '@/components/brand';
 import { ProductCard } from '@/components/ProductCard';
@@ -47,6 +48,7 @@ export default async function Catalog({ searchParams }: { searchParams: Promise<
   return (
     <div className="min-h-screen bg-slate-50">
       <PublicHeader loggedIn={!!user} />
+      {q && <TrackEvent name="Search" onceKey={`search-${q}`} params={{ search_string: q, content_category: 'produits' }} />}
       <section className="relative overflow-hidden text-white" style={{ background: 'linear-gradient(135deg, #1463f3 0%, #0b3a9e 70%, #081f5c 100%)' }}>
         <div className="absolute -right-24 -top-24 h-80 w-80 rounded-full bg-white/10 blur-2xl" aria-hidden />
         <div className="relative mx-auto max-w-6xl px-4 py-12 sm:py-16">

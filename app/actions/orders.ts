@@ -41,7 +41,8 @@ export async function createOrder(fd: FormData) {
   const client = await one(`SELECT * FROM users WHERE id = $1 AND role = 'client'`, [clientId]);
   if (!client) fail(formPath, 'Choisissez un client.');
   const r = await insertOrder(fd, { formPath, clientId, actorId: u.id, admin, source: 'app' });
-  redirect(`/commandes/${r.id}?ok=${encodeURIComponent('Commande ' + r.number + ' créée.')}`);
+  const px = admin ? '' : `&px=Purchase&pxid=order-${r.id}&pxv=${Math.round(Number(r.total) || 0)}&pxc=${fd.get('trip_id') ? `V-${fd.get('trip_id')}` : `T-${str(fd.get('type')) || 'transport'}`}`;
+  redirect(`/commandes/${r.id}?ok=${encodeURIComponent('Commande ' + r.number + ' créée.')}${px}`);
 }
 
 type OrderCtx = {

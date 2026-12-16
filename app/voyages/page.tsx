@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { TrackEvent } from '@/components/MetaPixel';
 import { PublicFooter, PublicHeader } from '@/components/brand';
 import { DeparturesBoard } from '@/components/DeparturesBoard';
 import { TripCard } from '@/components/TripCard';
@@ -33,6 +34,7 @@ export default async function Voyages({ searchParams }: { searchParams: Promise<
   return (
     <div className="bg-[#f3f5f7]">
       <PublicHeader loggedIn={!!user} />
+      {q && <TrackEvent name="Search" onceKey={`search-${q}`} params={{ search_string: q, content_category: 'voyages' }} />}
       <section className="bg-board text-white">
         <div className="mx-auto max-w-7xl px-4 py-8 sm:py-10">
           <span className="flap text-xs text-signal">Coin aéroport</span>

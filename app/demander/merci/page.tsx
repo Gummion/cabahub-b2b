@@ -1,12 +1,15 @@
 import Link from 'next/link';
 import { getUser } from '@/lib/auth';
 import { PublicHeader } from '@/components/brand';
+import { TrackEvent } from '@/components/MetaPixel';
 
 export const metadata = { title: 'Demande envoyée', robots: { index: false } };
 
-export default async function Thanks() {
+export default async function Thanks({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
+  const sp = await searchParams;
   return (
     <div className="min-h-screen bg-slate-50">
+      <TrackEvent name="Lead" eventId={`lead-${sp.n ?? ''}`} onceKey={`lead-${sp.n ?? Date.now()}`} params={{ content_name: 'Demande de prix par lien', content_category: 'lien_produit', currency: 'DZD', value: 0 }} />
       <PublicHeader loggedIn={!!(await getUser())} />
       <main className="mx-auto max-w-xl px-4 py-16">
         <div className="card p-8 text-center">
