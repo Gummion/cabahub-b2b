@@ -347,3 +347,17 @@ CREATE TABLE IF NOT EXISTS help_requests (id SERIAL PRIMARY KEY, order_id INT RE
 -- Réglages texte (Meta : ID du pixel, code de test)
 CREATE TABLE IF NOT EXISTS app_config (key TEXT PRIMARY KEY, value TEXT, updated_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_by INT REFERENCES users(id));
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS meta_ctx JSONB;
+
+-- Statistiques de fréquentation (suivi propre au site, sans tiers)
+CREATE TABLE IF NOT EXISTS analytics_events (
+  id BIGSERIAL PRIMARY KEY, ts TIMESTAMPTZ NOT NULL DEFAULT now(),
+  vid TEXT NOT NULL, sid TEXT NOT NULL, kind TEXT NOT NULL, name TEXT,
+  path TEXT, title TEXT, ref TEXT, ref_host TEXT,
+  utm_source TEXT, utm_medium TEXT, utm_campaign TEXT, utm_content TEXT, utm_term TEXT,
+  device TEXT, browser TEXT, os TEXT, country TEXT, city TEXT,
+  user_id INT REFERENCES users(id) ON DELETE SET NULL, duration_ms INT, props JSONB
+);
+CREATE INDEX IF NOT EXISTS analytics_events_ts ON analytics_events (ts);
+CREATE INDEX IF NOT EXISTS analytics_events_sid ON analytics_events (sid, ts);
+CREATE INDEX IF NOT EXISTS analytics_events_vid ON analytics_events (vid);
+CREATE INDEX IF NOT EXISTS analytics_events_kind_name ON analytics_events (kind, name, ts);

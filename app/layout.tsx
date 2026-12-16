@@ -5,6 +5,7 @@ import '@fontsource-variable/jetbrains-mono';
 import './globals.css';
 import { FileCompressor } from '@/components/FileCompressor';
 import { MetaPixel } from '@/components/MetaPixel';
+import { Analytics } from '@/components/Analytics';
 import { getMetaConfig } from '@/lib/meta';
 import { ViewAsBanner } from '@/components/ViewAsBanner';
 import { cookies } from 'next/headers';
@@ -34,6 +35,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {children}
         <FileCompressor />
         {meta.pixelId && !viewing && <MetaPixel pixelId={meta.pixelId} />}
+        {!viewing && <Analytics />}
       </body>
     </html>
   );

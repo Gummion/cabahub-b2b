@@ -1,4 +1,5 @@
 'use client';
+import { analyticsEvent } from '@/lib/analytics';
 
 /** Événements Meta envoyés depuis le navigateur (pixel) et doublés par le serveur (API Conversions), avec le même identifiant. */
 declare global {
@@ -10,8 +11,11 @@ declare global {
 
 const uid = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
 
-export function track(name: string, params: Record<string, unknown> = {}, eventId = uid(), viaServer = true) {
-  if (typeof window === 'undefined' || !window.__cabahubPixel) return;
+export function track(name: string, params: Record<string, unknown> = {}, eventId = uid(), viaServer = true, skipAnalytics = false) {
+  if (typeof window === 'undefined') return;
+  // Statistiques internes : toujours, même si le pixel est bloqué
+  if (!skipAnalytics) analyticsEvent(name, { ...params, event_id: eventId });
+  if (!window.__cabahubPixel) return;
   const standard = ['ViewContent', 'InitiateCheckout', 'AddToCart', 'Purchase', 'Lead', 'Search', 'CompleteRegistration', 'Contact'];
   try {
     window.fbq?.(standard.includes(name) ? 'track' : 'trackCustom', name, params, { eventID: eventId });
@@ -29,7 +33,7 @@ export function track(name: string, params: Record<string, unknown> = {}, eventI
 }
 
 /** Une seule fois par identifiant (rechargement de page, retour arrière). */
-export function trackOnce(key: string, name: string, params: Record<string, unknown>, eventId?: string, viaServer = true) {
+export function trackOnce(key: string, name: string, params: Record<string, unknown>, eventId?: string, viaServer = true, skipAnalytics = false) {
   try {
     const k = 'cbh_ev_' + key;
     if (sessionStorage.getItem(k)) return;
@@ -37,5 +41,5 @@ export function trackOnce(key: string, name: string, params: Record<string, unkn
   } catch {
     /* stockage indisponible */
   }
-  track(name, params, eventId, viaServer);
+  track(name, params, eventId, viaServer, skipAnalytics);
 }

@@ -39,6 +39,7 @@ export function MetaPixel({ pixelId }: { pixelId: string }) {
   // Conversion signalée par l’adresse : envoyée une fois, puis retirée de l’adresse
   useEffect(() => {
     if (!conv) return;
+    import('@/lib/analytics').then(({ analyticsEvent }) => analyticsEvent(conv.name, { value: conv.value, currency: 'DZD', content_ids: conv.content ? [conv.content] : [], event_id: conv.id }));
     let tries = 0;
     const fire = async () => {
       if (!window.__cabahubPixel) {
@@ -47,7 +48,7 @@ export function MetaPixel({ pixelId }: { pixelId: string }) {
       }
       const { trackOnce } = await import('@/lib/track');
       const params: Record<string, unknown> = conv.name === 'Purchase' ? { value: conv.value, currency: 'DZD', content_type: 'product', content_ids: conv.content ? [conv.content] : [] } : { currency: 'DZD', value: conv.value };
-      trackOnce(conv.id || `${conv.name}-${path}`, conv.name, params, conv.id || undefined, false);
+      trackOnce(conv.id || `${conv.name}-${path}`, conv.name, params, conv.id || undefined, false, true);
       const u = new URL(window.location.href);
       ['px', 'pxid', 'pxv', 'pxc'].forEach((k) => u.searchParams.delete(k));
       window.history.replaceState(window.history.state, '', u.pathname + u.search + u.hash);
@@ -89,6 +90,18 @@ export function MetaPixel({ pixelId }: { pixelId: string }) {
 /** Déclenche un événement une fois à l’affichage (page produit, page voyage, confirmation de commande…). */
 export function TrackEvent({ name, params, eventId, onceKey, viaServer = true }: { name: string; params: Record<string, unknown>; eventId?: string; onceKey?: string; viaServer?: boolean }) {
   useEffect(() => {
+    // Statistiques internes tout de suite (une seule fois par clé), puis Meta dès que le pixel est prêt.
+    let fresh = true;
+    if (onceKey) {
+      try {
+        const k = 'cbh_an_' + onceKey;
+        fresh = !sessionStorage.getItem(k);
+        sessionStorage.setItem(k, '1');
+      } catch {
+        /* stockage indisponible */
+      }
+    }
+    if (fresh) import('@/lib/analytics').then(({ analyticsEvent }) => analyticsEvent(name, { ...params, event_id: eventId }));
     let tries = 0;
     const fire = async () => {
       if (!window.__cabahubPixel) {
@@ -96,8 +109,8 @@ export function TrackEvent({ name, params, eventId, onceKey, viaServer = true }:
         return;
       }
       const { track, trackOnce } = await import('@/lib/track');
-      if (onceKey) trackOnce(onceKey, name, params, eventId, viaServer);
-      else track(name, params, eventId, viaServer);
+      if (onceKey) trackOnce(onceKey, name, params, eventId, viaServer, true);
+      else track(name, params, eventId, viaServer, true);
     };
     fire();
     // eslint-disable-next-line react-hooks/exhaustive-deps
