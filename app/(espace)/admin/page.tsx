@@ -68,7 +68,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
               {guests.map((g) => {
                 const wa = waLink(
                   g.phone,
-                  `Bonjour ${g.guest_name ?? ''}, ici l’équipe CabaHub. Nous avons bien reçu votre commande ${g.number} (${g.origin_city} → ${g.dest_city}, ${n(g.est_weight_kg)} kg, total estimé ${n(g.total_client_da)} DA). Pouvez-vous nous la confirmer ? Suivi : ${SITE_URL}/suivi/${g.public_token}`,
+                  `Bonjour ${g.guest_name ?? ''}, ici l’équipe CabaHub. Nous avons bien reçu votre commande ${g.number} (${g.origin_city} → ${g.dest_city}, ${n(g.est_weight_kg)} kg, total estimé ${n(g.total_client_da)} DA). Pouvez-vous nous la confirmer ? Suivi : ${SITE_URL}/suivi/${g.public_token} (ou sur ${SITE_URL}/suivi avec le code ${g.number} et votre téléphone)`,
                 );
                 return (
                   <li key={g.id} className="flex flex-wrap items-center justify-between gap-3 py-3">

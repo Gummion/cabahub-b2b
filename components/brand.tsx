@@ -12,7 +12,7 @@ const SERVICES: [string, string][] = [
   ['/demander', 'Obtenir un prix livré'],
   ['/services', 'Comment ça marche'],
   ['/fournisseurs', 'Fournisseurs vérifiés'],
-  ['/connexion', 'Suivre ma commande'],
+  ['/suivi', 'Suivre ma commande'],
 ];
 
 /**
@@ -108,7 +108,7 @@ export function PublicFooter() {
     ['Acheter', [['/produits', 'Catalogue produits'], ['/fournisseurs', 'Fournisseurs vérifiés'], ['/demander', 'Demander un prix par lien'], ['/comment-acheter', 'Comment acheter']]],
     ['Expédier', [['/services#transport', 'Transport seul au kilo'], ['/services#achat', 'Achat + transport'], ['/voyages', 'Prochains départs']]],
     ['Micro-importateurs', [['/inscription?role=importer', 'Devenir importateur'], ['/connexion', 'Espace importateur']]],
-    ['CabaHub', [['/services', 'Nos services'], ['/confidentialite', 'Confidentialité'], ['/connexion', 'Connexion']]],
+    ['CabaHub', [['/suivi', 'Suivre ma commande'], ['/services', 'Nos services'], ['/confidentialite', 'Confidentialité'], ['/connexion', 'Connexion']]],
   ];
   return (
     <footer className="mt-20 bg-ink text-sm text-white/70">

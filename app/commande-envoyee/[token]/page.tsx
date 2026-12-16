@@ -79,7 +79,10 @@ export default async function OrderSent({
             </ol>
           </div>
           <Link href={`/suivi/${token}`} className="btn-secondary mt-5 w-full">Suivre ma commande</Link>
-          <p className="hint mt-2">Gardez ce lien : il permet de suivre la commande sans vous connecter.</p>
+          <div className="mt-3 rounded-xl bg-amber-50 p-3 text-left text-sm ring-1 ring-amber-200">
+            <b>Notez votre code de suivi : {o.number}</b>
+            <p className="mt-1 text-ink-soft">Pour suivre votre commande plus tard sans compte, ouvrez <b>cabahub2b.com/suivi</b> et saisissez ce numéro avec votre téléphone.</p>
+          </div>
         </div>
 
         {canSetPw ? (

@@ -65,7 +65,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const myRating = supplier ? await one('SELECT id FROM supplier_ratings WHERE order_id = $1 AND user_id = $2', [o.id, u.id]) : null;
   const canRate = !!supplier && !myRating && (admin || o.importer_id === u.id) && ['purchased', 'in_transit', 'arrived', 'delivered', 'completed'].includes(o.status);
   const mandate = isBuy && o.mandate_file ? await one('SELECT id, name FROM files WHERE id = $1', [o.mandate_file]) : null;
-  const waText = `Bonjour ${o.guest_name ?? o.client_company}, ici l’équipe CabaHub. Nous avons bien reçu votre commande ${o.number} (${o.origin_city} → ${o.dest_city}, ${n(o.est_weight_kg)} kg, total estimé ${n(t.total)} DA). Pouvez-vous nous la confirmer ? Suivi : ${SITE_URL}/suivi/${o.public_token}`;
+  const waText = `Bonjour ${o.guest_name ?? o.client_company}, ici l’équipe CabaHub. Nous avons bien reçu votre commande ${o.number} (${o.origin_city} → ${o.dest_city}, ${n(o.est_weight_kg)} kg, total estimé ${n(t.total)} DA). Pouvez-vous nous la confirmer ? Suivi : ${SITE_URL}/suivi/${o.public_token} (ou sur ${SITE_URL}/suivi avec le code ${o.number} et votre téléphone)`;
   const wa = admin ? waLink(o.client_phone, waText) : null;
   const flow = steps(o.type);
   const reached = new Set(events.map((e) => e.status).filter(Boolean));
