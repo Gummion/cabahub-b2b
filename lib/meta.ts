@@ -68,10 +68,10 @@ export type MetaEvent = {
 };
 
 /** Envoi par le serveur. Ne bloque jamais la commande : en cas d’erreur, on journalise et on continue. */
-export async function sendMetaEvent(e: MetaEvent) {
+export async function sendMetaEvent(e: MetaEvent, opts: { testCode?: string } = {}): Promise<{ ok: boolean; status?: number; body?: string } | undefined> {
   const cfg = await getMetaConfig();
   const token = process.env.META_CAPI_TOKEN;
-  if (!cfg.pixelId || !token) return;
+  if (!cfg.pixelId || !token) return { ok: false, body: !cfg.pixelId ? 'pixel absent' : 'jeton absent' };
   try {
     const req = e.fromRequest === false ? {} : await requestUser();
     const body: Record<string, unknown> = {
@@ -87,7 +87,7 @@ export async function sendMetaEvent(e: MetaEvent) {
         },
       ],
     };
-    if (cfg.testCode) body.test_event_code = cfg.testCode;
+    if (opts.testCode || cfg.testCode) body.test_event_code = opts.testCode || cfg.testCode;
     const v = process.env.META_GRAPH_VERSION || 'v24.0';
     const r = await fetch(`https://graph.facebook.com/${v}/${cfg.pixelId}/events?access_token=${encodeURIComponent(token)}`, {
       method: 'POST',
@@ -95,9 +95,12 @@ export async function sendMetaEvent(e: MetaEvent) {
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(4000),
     });
-    if (!r.ok) console.error('Meta CAPI', e.name, r.status, (await r.text()).slice(0, 300));
+    const txt = (await r.text()).slice(0, 500);
+    if (!r.ok) console.error('Meta CAPI', e.name, r.status, txt);
+    return { ok: r.ok, status: r.status, body: txt.replace(token, '***') };
   } catch (err) {
     console.error('Meta CAPI', e.name, (err as Error).message);
+    return { ok: false, body: (err as Error).message };
   }
 }
 
