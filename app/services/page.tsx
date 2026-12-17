@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { breadcrumbLd, faqLd, JsonLd } from '@/lib/seo';
 import { slugify } from '@/lib/catalog-shared';
+import { Package, ShoppingCart } from 'lucide-react';
 import { PublicFooter, PublicHeader } from '@/components/brand';
 import { ServiceLanes } from '@/components/ServiceLanes';
 import { getUser } from '@/lib/auth';
@@ -52,8 +53,8 @@ export default async function Services() {
             nous achetons, contrôlons et livrons, avec un prix tout compris en dinars.
           </p>
           <div className="mt-6 grid max-w-2xl gap-2 sm:grid-cols-2">
-            <a href="#transport" className="rounded-xl bg-white/10 px-4 py-3 ring-1 ring-white/20 hover:bg-white/15"><b>📦 J’ai déjà la marchandise</b><span className="block text-sm text-white/65">→ Transport seul</span></a>
-            <a href="#achat" className="rounded-xl bg-signal px-4 py-3 text-ink hover:brightness-95"><b>🛒 Je veux qu’on achète pour moi</b><span className="block text-sm text-ink/70">→ Achat + transport</span></a>
+            <a href="#transport" className="rounded-xl bg-white/10 px-4 py-3 ring-1 ring-white/20 hover:bg-white/15"><b className="inline-flex items-center gap-2"><Package className="h-4 w-4 shrink-0" strokeWidth={1.85} aria-hidden /> J’ai déjà la marchandise</b><span className="block text-sm text-white/65">→ Transport seul</span></a>
+            <a href="#achat" className="rounded-xl bg-signal px-4 py-3 text-ink hover:brightness-95"><b className="inline-flex items-center gap-2"><ShoppingCart className="h-4 w-4 shrink-0" strokeWidth={1.85} aria-hidden /> Je veux qu’on achète pour moi</b><span className="block text-sm text-ink/70">→ Achat + transport</span></a>
           </div>
         </div>
       </section>

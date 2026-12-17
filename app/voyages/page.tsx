@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Package, ShoppingCart } from 'lucide-react';
 import { TrackEvent } from '@/components/MetaPixel';
 import { PublicFooter, PublicHeader } from '@/components/brand';
 import { DeparturesBoard } from '@/components/DeparturesBoard';
@@ -54,12 +55,18 @@ export default async function Voyages({ searchParams }: { searchParams: Promise<
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-bold uppercase tracking-wider text-ink-soft">Service</span>
             {[
-              [undefined, 'Tous'],
-              ['transport', '📦 Transport seul'],
-              ['achat', '🛒 Achat + transport'],
-            ].map(([v, l]) => (
-              <Link key={l} href={qs({ service: v })} className={(service ?? undefined) === v ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'}>{l}</Link>
-            ))}
+              [undefined, null, 'Tous'],
+              ['transport', Package, 'Transport seul'],
+              ['achat', ShoppingCart, 'Achat + transport'],
+            ].map(([v, Icon, l]) => {
+              const ServiceIcon = Icon as typeof Package | null;
+              return (
+                <Link key={l as string} href={qs({ service: v as string | undefined })} className={(service ?? undefined) === v ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'}>
+                  {ServiceIcon && <ServiceIcon className="h-3.5 w-3.5" strokeWidth={1.85} aria-hidden />}
+                  {l as string}
+                </Link>
+              );
+            })}
           </div>
           <div className="-mx-1 flex gap-2 overflow-x-auto px-1 [scrollbar-width:none]">
             <span className="shrink-0 self-center text-xs font-bold uppercase tracking-wider text-ink-soft">Trajet</span>

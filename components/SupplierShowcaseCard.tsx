@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Star } from 'lucide-react';
 import { TRUST } from '@/lib/catalog-shared';
 
 export function SupplierShowcaseCard({ s }: { s: Record<string, any> }) {
@@ -21,7 +22,7 @@ export function SupplierShowcaseCard({ s }: { s: Record<string, any> }) {
         <div className="mt-3 flex gap-4 text-xs text-ink-soft">
           <span><b className="text-ink">{s.products}</b> produit(s)</span>
           <span><b className="text-ink">{s.delivered}</b> livrée(s)</span>
-          {s.rating && <span>★ <b className="text-ink">{s.rating}</b></span>}
+          {s.rating && <span className="inline-flex items-center gap-1"><Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" aria-hidden /><b className="text-ink">{s.rating}</b></span>}
         </div>
       </div>
     </Link>

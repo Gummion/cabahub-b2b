@@ -1,3 +1,4 @@
+import { Eye } from 'lucide-react';
 import { getViewAs } from '@/lib/auth';
 import { ViewAsGuard } from './ViewAsGuard';
 
@@ -15,8 +16,8 @@ export async function ViewAsBanner() {
     <ViewAsGuard />
     <div className="relative z-50 bg-signal text-ink shadow">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2 text-sm">
-        <span>
-          👁 Vous voyez le site <b>en tant que {who}</b> · lecture seule, aucune action n’est enregistrée
+        <span className="inline-flex items-center gap-1.5">
+          <Eye className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden /> Vous voyez le site <b>en tant que {who}</b> · lecture seule, aucune action n’est enregistrée
         </span>
         <span className="flex gap-2">
           <a href="/voir-en-tant/quitter" className="rounded-lg bg-ink/10 px-3 py-1.5 font-semibold hover:bg-ink/20">Changer</a>

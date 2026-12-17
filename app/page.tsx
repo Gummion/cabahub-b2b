@@ -1,13 +1,26 @@
 import Link from 'next/link';
+import {
+  Camera,
+  Compass,
+  Factory,
+  Link2,
+  Lock,
+  Luggage,
+  Package,
+  Plane,
+  ShieldCheck,
+  ShoppingCart,
+  Tag,
+} from 'lucide-react';
 import { PublicFooter, PublicHeader } from '@/components/brand';
 import { DeparturesBoard } from '@/components/DeparturesBoard';
+import { CategoryIcon } from '@/components/Icons';
 import { ProductCard } from '@/components/ProductCard';
 import { RatesTicker } from '@/components/RatesTicker';
 import { ServiceLanes } from '@/components/ServiceLanes';
 import { SupplierShowcaseCard } from '@/components/SupplierShowcaseCard';
 import { getUser, homeFor } from '@/lib/auth';
 import { catalogCards, publicSuppliers } from '@/lib/catalog';
-import { catIcon } from '@/lib/catIcons';
 import { one } from '@/lib/db';
 import { n } from '@/lib/format';
 import { publicNav } from '@/lib/nav';
@@ -64,26 +77,29 @@ export default async function Home() {
               {nav.categories.slice(0, 9).map((c) => (
                 <li key={c.name}>
                   <Link href={`/produits?categorie=${encodeURIComponent(c.name)}`} className="flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm hover:bg-brand-50 hover:text-brand-700">
-                    <span className="flex min-w-0 items-center gap-2"><span aria-hidden>{catIcon(c.name)}</span><span className="truncate">{c.name}</span></span>
+                    <span className="flex min-w-0 items-center gap-2"><CategoryIcon category={c.name} /><span className="truncate">{c.name}</span></span>
                     <span className="text-xs text-ink-soft">{c.count}</span>
                   </Link>
                 </li>
               ))}
               {nav.categories.length === 0 && <li><Link href="/produits" className="block rounded-lg px-3 py-2 text-sm hover:bg-brand-50">Tout le catalogue</Link></li>}
-              <li><Link href="/demander" className="mt-1 flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-50">🔗 Autre produit ? Envoyez le lien</Link></li>
+              <li><Link href="/demander" className="mt-1 flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-50"><Link2 className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden /> Autre produit ? Envoyez le lien</Link></li>
             </ul>
             <div className="mx-3 my-2 border-t border-slate-100" />
             <div className="px-3 pb-1 pt-1 text-xs font-bold uppercase tracking-wider text-ink-soft">Services</div>
             <ul className="text-sm">
               {[
-                ['/services#transport', '📦', 'Transport seul au kilo'],
-                ['/services#achat', '🛒', 'Achat + transport'],
-                ['/voyages', '✈️', 'Coin aéroport'],
-                ['/fournisseurs', '🏭', 'Fournisseurs vérifiés'],
-                ['/comment-acheter', '🧭', 'Guide de l’acheteur'],
-              ].map(([h, i, l]) => (
-                <li key={h}><Link href={h} className="flex items-center gap-2 rounded-lg px-3 py-2 hover:bg-brand-50 hover:text-brand-700"><span aria-hidden>{i}</span>{l}</Link></li>
-              ))}
+                ['/services#transport', Package, 'Transport seul au kilo'],
+                ['/services#achat', ShoppingCart, 'Achat + transport'],
+                ['/voyages', Plane, 'Coin aéroport'],
+                ['/fournisseurs', Factory, 'Fournisseurs vérifiés'],
+                ['/comment-acheter', Compass, 'Guide de l’acheteur'],
+              ].map(([h, Icon, l]) => {
+                const NavIcon = Icon as typeof Package;
+                return (
+                  <li key={h as string}><Link href={h as string} className="flex items-center gap-2 rounded-lg px-3 py-2 hover:bg-brand-50 hover:text-brand-700"><NavIcon className="h-4 w-4 shrink-0" strokeWidth={1.85} aria-hidden />{l as string}</Link></li>
+                );
+              })}
             </ul>
           </aside>
 
@@ -101,7 +117,7 @@ export default async function Home() {
               <div className="mt-5 grid gap-3 sm:grid-cols-2">
                 <Link href="/voyages" className="group rounded-xl bg-white/[.07] p-4 ring-1 ring-white/15 transition hover:bg-white/[.12]">
                   <div className="flex items-center justify-between">
-                    <span className="text-2xl" aria-hidden>📦</span>
+                    <span aria-hidden><Package className="h-6 w-6 text-sky-300" strokeWidth={1.85} /></span>
                     <span className="flap text-[10px] text-sky-300">Service 1</span>
                   </div>
                   <div className="h-display mt-2 text-xl">Transport seul</div>
@@ -111,7 +127,7 @@ export default async function Home() {
                 </Link>
                 <Link href="/demander" className="group rounded-xl bg-signal p-4 text-ink transition hover:brightness-95">
                   <div className="flex items-center justify-between">
-                    <span className="text-2xl" aria-hidden>🛒</span>
+                    <span aria-hidden><ShoppingCart className="h-6 w-6 text-ink" strokeWidth={1.85} /></span>
                     <span className="flap text-[10px] text-ink/60">Service 2</span>
                   </div>
                   <div className="h-display mt-2 text-xl">Achat + transport</div>
@@ -162,16 +178,19 @@ export default async function Home() {
         <div className="mx-auto mt-3 max-w-7xl px-3 sm:px-4">
           <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-slate-200/80 ring-1 ring-slate-200/80 md:grid-cols-4">
             {[
-              ['🛡️', 'Importateurs vérifiés', 'Identité et passeport contrôlés'],
-              ['🏷️', 'Prix fixes affichés', 'Le même trajet, le même prix'],
-              ['📸', 'Preuve à chaque étape', 'Pesée, photos, numéro de vol'],
-              ['🔒', 'Coordonnées protégées', 'Partagées seulement avec accord'],
-            ].map(([i, t, x]) => (
-              <li key={t} className="flex items-start gap-3 bg-white p-3 sm:p-4">
-                <span className="text-xl" aria-hidden>{i}</span>
-                <span><span className="block text-sm font-semibold">{t}</span><span className="block text-xs text-ink-soft">{x}</span></span>
-              </li>
-            ))}
+              [ShieldCheck, 'Importateurs vérifiés', 'Identité et passeport contrôlés'],
+              [Tag, 'Prix fixes affichés', 'Le même trajet, le même prix'],
+              [Camera, 'Preuve à chaque étape', 'Pesée, photos, numéro de vol'],
+              [Lock, 'Coordonnées protégées', 'Partagées seulement avec accord'],
+            ].map(([Icon, t, x]) => {
+              const ItemIcon = Icon as typeof ShieldCheck;
+              return (
+                <li key={t as string} className="flex items-start gap-3 bg-white p-3 sm:p-4">
+                  <span className="mt-0.5 text-brand-600" aria-hidden><ItemIcon className="h-5 w-5" strokeWidth={1.85} /></span>
+                  <span><span className="block text-sm font-semibold">{t as string}</span><span className="block text-xs text-ink-soft">{x as string}</span></span>
+                </li>
+              );
+            })}
           </ul>
         </div>
 
@@ -195,7 +214,7 @@ export default async function Home() {
               <div className="-mx-1 mt-4 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
                 {nav.categories.map((c) => (
                   <Link key={c.name} href={`/produits?categorie=${encodeURIComponent(c.name)}`} className="flex shrink-0 items-center gap-1.5 rounded-full bg-slate-50 px-3 py-1.5 text-sm ring-1 ring-slate-200 hover:ring-brand-300">
-                    <span aria-hidden>{catIcon(c.name)}</span>{c.name}
+                    <CategoryIcon category={c.name} />{c.name}
                   </Link>
                 ))}
               </div>
@@ -228,7 +247,7 @@ export default async function Home() {
             </div>
             <aside className="flex flex-col gap-3 lg:pt-[4.6rem]">
               <div className="rounded-2xl bg-white p-5 ring-1 ring-slate-200/80">
-                <div className="text-2xl" aria-hidden>🧳</div>
+                <div className="text-brand-600" aria-hidden><Luggage className="h-6 w-6" strokeWidth={1.85} /></div>
                 <div className="h-display mt-2 text-xl">Vous voyagez ?</div>
                 <p className="mt-1 text-sm text-ink-soft">Rentabilisez vos kilos : publiez vos voyages, recevez des commandes à un tarif net fixé par trajet, suivez vos gains.</p>
                 <Link href="/inscription?role=importer" className="btn-primary mt-4 w-full">Devenir micro-importateur</Link>

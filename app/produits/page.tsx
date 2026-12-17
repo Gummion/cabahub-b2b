@@ -1,12 +1,13 @@
 import Link from 'next/link';
+import { Banknote, Factory, Handshake, Package, Search, Sparkles } from 'lucide-react';
 import { TrackEvent } from '@/components/MetaPixel';
 import { AutoSubmit } from '@/components/AutoSubmit';
 import { PublicFooter, PublicHeader } from '@/components/brand';
+import { CategoryIcon } from '@/components/Icons';
 import { ProductCard } from '@/components/ProductCard';
 import { SupplierShowcaseCard } from '@/components/SupplierShowcaseCard';
 import { getUser } from '@/lib/auth';
 import { catalogCards, publicSuppliers } from '@/lib/catalog';
-import { catIcon } from '@/lib/catIcons';
 import { qp } from '@/lib/db';
 
 export const dynamic = 'force-dynamic';
@@ -72,10 +73,10 @@ export default async function Catalog({ searchParams }: { searchParams: Promise<
             <button className="btn-primary rounded-xl px-6">Rechercher</button>
           </form>
           <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm text-white/90">
-            <span>📦 <b>{total[0]?.c ?? 0}</b> produits</span>
-            <span>🏭 <b>{sups.length}</b> fournisseurs vérifiés</span>
-            <span>💵 Prix tout compris en DA</span>
-            <span>🤝 Paiement à l’importateur, jamais en ligne</span>
+            <span className="inline-flex items-center gap-1.5"><Package className="h-4 w-4" strokeWidth={1.85} aria-hidden /> <b>{total[0]?.c ?? 0}</b> produits</span>
+            <span className="inline-flex items-center gap-1.5"><Factory className="h-4 w-4" strokeWidth={1.85} aria-hidden /> <b>{sups.length}</b> fournisseurs vérifiés</span>
+            <span className="inline-flex items-center gap-1.5"><Banknote className="h-4 w-4" strokeWidth={1.85} aria-hidden /> Prix tout compris en DA</span>
+            <span className="inline-flex items-center gap-1.5"><Handshake className="h-4 w-4" strokeWidth={1.85} aria-hidden /> Paiement à l’importateur, jamais en ligne</span>
           </div>
         </div>
       </section>
@@ -84,11 +85,11 @@ export default async function Catalog({ searchParams }: { searchParams: Promise<
         <section className="border-b border-slate-200 bg-white">
           <div className="mx-auto flex max-w-6xl gap-3 overflow-x-auto px-4 py-4">
             <Link href="/produits" className={`flex shrink-0 items-center gap-2 rounded-2xl px-4 py-3 ring-1 ${!cat ? 'bg-brand-600 text-white ring-brand-600' : 'bg-slate-50 ring-slate-200 hover:ring-brand-300'}`}>
-              <span className="text-xl">✨</span><span className="text-sm font-semibold">Tout</span>
+              <Sparkles className="h-4 w-4" strokeWidth={1.85} aria-hidden /><span className="text-sm font-semibold">Tout</span>
             </Link>
             {cats.map((c) => (
               <Link key={c.category} href={`/produits?categorie=${encodeURIComponent(c.category)}`} className={`flex shrink-0 items-center gap-2 rounded-2xl px-4 py-3 ring-1 ${cat === c.category ? 'bg-brand-600 text-white ring-brand-600' : 'bg-slate-50 ring-slate-200 hover:ring-brand-300'}`}>
-                <span className="text-xl">{catIcon(c.category)}</span>
+                <CategoryIcon category={c.category} className="h-4 w-4 shrink-0" />
                 <span className="text-sm font-semibold">{c.category}</span>
                 <span className="text-xs opacity-70">{c.c}</span>
               </Link>
@@ -119,7 +120,7 @@ export default async function Catalog({ searchParams }: { searchParams: Promise<
 
         {cards.length === 0 ? (
           <div className="card p-10 text-center">
-            <div className="text-4xl">🔎</div>
+            <div className="mx-auto flex justify-center text-ink-soft"><Search className="h-9 w-9" strokeWidth={1.75} aria-hidden /></div>
             <p className="mt-2 font-semibold">{filtered ? 'Aucun produit ne correspond.' : 'Les premiers produits arrivent bientôt.'}</p>
             <p className="muted mt-1">Envoyez-nous le lien ou la photo du produit : nous le trouvons pour vous.</p>
             <Link href="/demander" className="btn-primary mt-4">Envoyer un lien</Link>

@@ -1,23 +1,25 @@
+import { Banknote, ClipboardList, Handshake, Package, PhoneCall, SearchCheck, ShoppingCart, type LucideIcon } from 'lucide-react';
+
 /** Explication des deux façons d’acheter (page produit et page « Comment acheter »). Composant serveur, sans état. */
 
-type Step = [string, string, string];
+type Step = [LucideIcon, string, string];
 
 export function buySteps(advancePct: number): { cabahub: Step[]; self: Step[] } {
   const rest = 100 - advancePct;
   return {
     cabahub: [
-      ['📝', 'Vous commandez', 'En 1 minute, sans compte. Le prix tout compris s’affiche et il est figé.'],
-      ['📞', 'CabaHub vous appelle', 'Sur WhatsApp, sous 24 h : nous confirmons le produit, la quantité, les options et la date.'],
-      ['💵', `Vous versez ${advancePct} %`, 'À l’importateur, en dinars (CCP, BaridiMob, virement). Vous déposez le reçu sur CabaHub, l’importateur le confirme.'],
-      ['🛒', 'L’importateur achète pour vous', 'Il paie le fournisseur, contrôle la marchandise et vous envoie photos et ticket avant le départ.'],
-      ['📦', `Livraison et solde de ${rest} %`, 'Vous recevez en Algérie contre votre code à 4 chiffres et payez le solde à ce moment-là.'],
+      [ClipboardList, 'Vous commandez', 'En 1 minute, sans compte. Le prix tout compris s’affiche et il est figé.'],
+      [PhoneCall, 'CabaHub vous appelle', 'Sur WhatsApp, sous 24 h : nous confirmons le produit, la quantité, les options et la date.'],
+      [Banknote, `Vous versez ${advancePct} %`, 'À l’importateur, en dinars (CCP, BaridiMob, virement). Vous déposez le reçu sur CabaHub, l’importateur le confirme.'],
+      [ShoppingCart, 'L’importateur achète pour vous', 'Il paie le fournisseur, contrôle la marchandise et vous envoie photos et ticket avant le départ.'],
+      [Package, `Livraison et solde de ${rest} %`, 'Vous recevez en Algérie contre votre code à 4 chiffres et payez le solde à ce moment-là.'],
     ],
     self: [
-      ['📝', 'Vous commandez', 'Choisissez « J’achète moi-même ». Vous ne réservez que le transport.'],
-      ['📞', 'CabaHub confirme et vous équipe', 'Après l’appel WhatsApp, votre espace commande affiche le contact du fournisseur, un message prêt à envoyer (anglais et chinois) et l’adresse de livraison en Chine.'],
-      ['🤝', 'Vous négociez et payez le fournisseur', 'Par carte internationale, Alipay ou virement. Envoyez-nous la facture pro forma : nous la vérifions avant que vous payiez.'],
-      ['🔍', 'L’importateur réceptionne et contrôle', 'Le fournisseur livre l’importateur CabaHub en Chine. Il vérifie le colis, le pèse et vous envoie les photos.'],
-      ['📦', 'Livraison, vous payez le transport', 'Vous recevez en Algérie contre votre code et payez seulement le transport et le service CabaHub.'],
+      [ClipboardList, 'Vous commandez', 'Choisissez « J’achète moi-même ». Vous ne réservez que le transport.'],
+      [PhoneCall, 'CabaHub confirme et vous équipe', 'Après l’appel WhatsApp, votre espace commande affiche le contact du fournisseur, un message prêt à envoyer (anglais et chinois) et l’adresse de livraison en Chine.'],
+      [Handshake, 'Vous négociez et payez le fournisseur', 'Par carte internationale, Alipay ou virement. Envoyez-nous la facture pro forma : nous la vérifions avant que vous payiez.'],
+      [SearchCheck, 'L’importateur réceptionne et contrôle', 'Le fournisseur livre l’importateur CabaHub en Chine. Il vérifie le colis, le pèse et vous envoie les photos.'],
+      [Package, 'Livraison, vous payez le transport', 'Vous recevez en Algérie contre votre code et payez seulement le transport et le service CabaHub.'],
     ],
   };
 }
@@ -40,9 +42,9 @@ export function BuyModes({ advancePct = 70, compact = false }: { advancePct?: nu
             <div className="text-xs font-bold uppercase tracking-wide text-brand-600">{sub}</div>
             <h3 className="mt-1 text-lg font-bold">{t}</h3>
             <ol className="mt-4 space-y-3">
-              {steps.map(([icon, a, b], i) => (
+              {steps.map(([Icon, a, b], i) => (
                 <li key={a} className="flex gap-3">
-                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white text-base shadow-sm ring-1 ring-slate-200" aria-hidden>{icon}</span>
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white text-brand-700 shadow-sm ring-1 ring-slate-200" aria-hidden><Icon className="h-4 w-4" strokeWidth={1.85} /></span>
                   <div>
                     <div className="text-sm font-semibold"><span className="text-ink-soft">{i + 1}.</span> {a}</div>
                     {!compact && <div className="text-sm text-ink-soft">{b}</div>}

@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { Paperclip } from 'lucide-react';
 
 const QUICK: Record<string, string[]> = {
   importer: [
@@ -69,7 +70,7 @@ export function ChatComposer({ action, orderId, role }: { action: (fd: FormData)
           className="input min-h-[44px] flex-1 resize-y"
           autoComplete="off"
         />
-        <button type="button" title="Joindre une photo ou un PDF" onClick={() => fileRef.current?.click()} className="btn-secondary h-11 px-3">📎</button>
+        <button type="button" title="Joindre une photo ou un PDF" onClick={() => fileRef.current?.click()} className="btn-secondary h-11 px-3" aria-label="Joindre une photo ou un PDF"><Paperclip className="h-4 w-4" strokeWidth={1.85} aria-hidden /></button>
         <button className="btn-primary h-11">Envoyer</button>
       </div>
       <input ref={fileRef} type="file" name="file" accept="image/*,application/pdf" className="hidden" onChange={(e) => setFileName(e.target.files?.[0]?.name ?? '')} />

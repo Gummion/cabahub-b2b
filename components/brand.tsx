@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { catIcon } from '@/lib/catIcons';
+import { Menu, Plane, User } from 'lucide-react';
+import { CategoryIcon } from '@/components/Icons';
 import { publicNav } from '@/lib/nav';
 
 export function Logo({ className = 'h-9' }: { className?: string }) {
@@ -56,7 +57,7 @@ export async function PublicHeader({ loggedIn }: { loggedIn: boolean }) {
         <div className="ml-auto flex shrink-0 items-center gap-2 md:ml-0">
           {loggedIn ? (
             <Link href="/espace" className="flex items-center gap-2 rounded-xl px-2 py-1.5 hover:bg-slate-50">
-              <span className="grid h-9 w-9 place-items-center rounded-full bg-brand-50 text-brand-700" aria-hidden>👤</span>
+              <span className="grid h-9 w-9 place-items-center rounded-full bg-brand-50 text-brand-700" aria-hidden><User className="h-4 w-4" strokeWidth={2} /></span>
               <span className="hidden text-left leading-tight lg:block"><span className="block text-[11px] text-ink-soft">Bonjour</span><span className="text-sm font-semibold">Mon espace</span></span>
             </Link>
           ) : (
@@ -77,13 +78,13 @@ export async function PublicHeader({ loggedIn }: { loggedIn: boolean }) {
         <div className="mx-auto flex max-w-7xl items-center gap-1 overflow-x-auto px-2 text-sm [scrollbar-width:none] md:px-4">
           <details className="group relative hidden shrink-0 md:block">
             <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-3 py-2.5 font-semibold hover:bg-slate-50">
-              <span aria-hidden>☰</span> Toutes les catégories
+              <Menu className="h-4 w-4" strokeWidth={2} aria-hidden /> Toutes les catégories
             </summary>
             <div className="absolute left-0 top-full z-40 mt-1 w-72 rounded-xl bg-white p-2 shadow-xl ring-1 ring-slate-200">
               {categories.length === 0 && <p className="p-3 text-ink-soft">Pas encore de catégories : voir tout le catalogue.</p>}
               {categories.map((c) => (
                 <Link key={c.name} href={`/produits?categorie=${encodeURIComponent(c.name)}`} className="flex items-center justify-between gap-2 rounded-lg px-3 py-2 hover:bg-slate-50">
-                  <span className="flex items-center gap-2"><span aria-hidden>{catIcon(c.name)}</span>{c.name}</span>
+                  <span className="flex items-center gap-2"><CategoryIcon category={c.name} />{c.name}</span>
                   <span className="text-xs text-ink-soft">{c.count}</span>
                 </Link>
               ))}
@@ -93,7 +94,7 @@ export async function PublicHeader({ loggedIn }: { loggedIn: boolean }) {
           <Link href="/produits" className="shrink-0 rounded-lg px-3 py-2.5 font-semibold hover:bg-slate-50 md:font-medium">Produits</Link>
           {SERVICES.map(([h, l]) => (
             <Link key={h} href={h} className={`shrink-0 rounded-lg px-3 py-2.5 hover:bg-slate-50 ${h === '/voyages' ? 'font-semibold text-ink' : 'text-ink-soft'}`}>
-              {h === '/voyages' && <span className="mr-1" aria-hidden>✈</span>}
+              {h === '/voyages' && <Plane className="mr-1 inline h-3.5 w-3.5" strokeWidth={2} aria-hidden />}
               {l}
             </Link>
           ))}

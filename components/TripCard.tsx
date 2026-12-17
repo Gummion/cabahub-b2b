@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Package, ShoppingCart, Star } from 'lucide-react';
 import { Row } from '@/lib/db';
 import { d, kg, n } from '@/lib/format';
 import { Badge } from './ui';
@@ -39,10 +40,10 @@ export function TripCard({ t, clientRate, href }: { t: Row; clientRate?: number;
           const st = tripState(t);
           return <Badge tone={st.bookable ? 'green' : st.key === 'complet' ? 'red' : 'gray'}>{st.label}</Badge>;
         })()}
-        {t.accepts_transport && <Badge tone="blue">📦 Transport seul</Badge>}
-        {t.accepts_buy && <Badge tone="amber">🛒 Achat + transport</Badge>}
+        {t.accepts_transport && <Badge tone="blue"><Package className="mr-1 inline h-3 w-3" strokeWidth={2} aria-hidden />Transport seul</Badge>}
+        {t.accepts_buy && <Badge tone="amber"><ShoppingCart className="mr-1 inline h-3 w-3" strokeWidth={2} aria-hidden />Achat + transport</Badge>}
         {t.importer_verified && <Badge tone="green">Importateur vérifié</Badge>}
-        {t.importer_rating && <Badge tone="amber">★ {t.importer_rating}</Badge>}
+        {t.importer_rating && <Badge tone="amber"><Star className="mr-1 inline h-3 w-3 fill-current" strokeWidth={2} aria-hidden />{t.importer_rating}</Badge>}
       </div>
       <div className="mt-3 text-xs text-ink-soft">
         Voyage de l’importateur : départ d’Algérie le {d(t.depart_date)} · Importateur CB-{String(t.importer_id).padStart(3, '0')}

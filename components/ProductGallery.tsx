@@ -1,11 +1,12 @@
 'use client';
 
 import { useState } from 'react';
+import { Package } from 'lucide-react';
 
 export function ProductGallery({ images, title }: { images: number[]; title: string }) {
   const [i, setI] = useState(0);
   if (!images.length)
-    return <div className="grid aspect-square place-items-center rounded-2xl bg-slate-100 text-5xl">📦</div>;
+    return <div className="grid aspect-square place-items-center rounded-2xl bg-slate-100 text-slate-400"><Package className="h-12 w-12" strokeWidth={1.5} aria-hidden /></div>;
   return (
     <div>
       {/* eslint-disable-next-line @next/next/no-img-element */}

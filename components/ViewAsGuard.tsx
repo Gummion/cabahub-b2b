@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { Eye } from 'lucide-react';
 
 /** Pendant « Voir en tant que », bloque les envois de formulaires (sauf recherches GET) et l’explique. */
 export function ViewAsGuard() {
@@ -21,8 +22,9 @@ export function ViewAsGuard() {
   }, []);
   if (!shown) return null;
   return (
-    <div role="status" className="fixed inset-x-3 bottom-4 z-[60] mx-auto max-w-md rounded-xl bg-ink px-4 py-3 text-sm text-white shadow-2xl">
-      👁 Lecture seule : vous voyez le site en tant qu’un autre compte, rien n’a été envoyé. Quittez ce mode pour agir.
+    <div role="status" className="fixed inset-x-3 bottom-4 z-[60] mx-auto flex max-w-md items-start gap-2 rounded-xl bg-ink px-4 py-3 text-sm text-white shadow-2xl">
+      <Eye className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} aria-hidden />
+      <span>Lecture seule : vous voyez le site en tant qu’un autre compte, rien n’a été envoyé. Quittez ce mode pour agir.</span>
     </div>
   );
 }

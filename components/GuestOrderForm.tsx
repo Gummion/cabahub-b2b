@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useRef, useState } from 'react';
+import { Package, ShoppingCart } from 'lucide-react';
 import { computeTotals, PriceInput } from '@/lib/calc';
 
 const fmt = (v: number) => Math.round(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' DA';
@@ -28,9 +29,9 @@ export function GuestOrderForm({
 }) {
   const started = useRef(false);
   const types = [
-    acceptsTransport && ['transport', '📦 Transport seul', 'J’ai déjà la marchandise : vous la ramenez au kilo'],
-    acceptsBuy && buyLeft > 0 && ['buy_advance', '🛒 Achat + transport', `L’importateur achète pour moi sur place (jusqu’à ${Math.floor(buyLeft)} ${currency})`],
-    acceptsBuy && ['buy_paid', '📦 Transport d’un achat déjà payé', 'J’ai payé le fournisseur : l’importateur récupère et ramène'],
+    acceptsTransport && ['transport', 'Transport seul', 'J’ai déjà la marchandise : vous la ramenez au kilo'],
+    acceptsBuy && buyLeft > 0 && ['buy_advance', 'Achat + transport', `L’importateur achète pour moi sur place (jusqu’à ${Math.floor(buyLeft)} ${currency})`],
+    acceptsBuy && ['buy_paid', 'Transport d’un achat déjà payé', 'J’ai payé le fournisseur : l’importateur récupère et ramène'],
   ].filter(Boolean) as string[][];
   const [type, setType] = useState(types[0]?.[0] ?? 'transport');
   const [weight, setWeight] = useState(5);
@@ -71,7 +72,10 @@ export function GuestOrderForm({
                 {type === k && <span className="h-2.5 w-2.5 rounded-full bg-brand-500" />}
               </span>
               <span>
-                <span className="block font-semibold">{t}</span>
+                <span className="flex items-center gap-1.5 font-semibold">
+                  {k === 'buy_advance' ? <ShoppingCart className="h-4 w-4 shrink-0 text-amber-600" strokeWidth={2} aria-hidden /> : <Package className="h-4 w-4 shrink-0 text-brand-600" strokeWidth={2} aria-hidden />}
+                  {t}
+                </span>
                 <span className="block text-xs text-ink-soft">{x}</span>
               </span>
             </button>

@@ -1,5 +1,6 @@
 import { DecisionButton } from '@/components/DecisionButton';
 import Link from 'next/link';
+import { CreditCard, MessageSquare, Paperclip } from 'lucide-react';
 import { convertToCabahubBuy } from '@/app/actions/help';
 import { HelpBox } from '@/components/HelpBox';
 import { SelfBuyKit } from '@/components/SelfBuyKit';
@@ -188,8 +189,8 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                 </div>
               )}
             </div>
-            {payments.length > 0 && <a href="#paiements" className="btn-secondary">💳 Paiements</a>}
-            <a href="#messages" className="btn-secondary">💬 Messages</a>
+            {payments.length > 0 && <a href="#paiements" className="btn-secondary"><CreditCard className="h-4 w-4" strokeWidth={1.85} aria-hidden /> Paiements</a>}
+            <a href="#messages" className="btn-secondary"><MessageSquare className="h-4 w-4" strokeWidth={1.85} aria-hidden /> Messages</a>
           </div>
         );
       })()}
@@ -459,7 +460,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                       <div className={`max-w-[80%] rounded-2xl px-4 py-2 text-sm ${mine ? 'bg-brand-600 text-white' : m.sender_role === 'admin' || m.sender_role === 'superadmin' ? 'bg-amber-50 ring-1 ring-amber-200' : 'bg-slate-100'}`}>
                         <div className={`text-[11px] ${mine ? 'text-white/70' : 'text-ink-soft'}`}>{who(m.sender_role, m.sender_id)} · {dt(m.created_at)}{m.masked && ' · masqué'}</div>
                         <div className="whitespace-pre-wrap">{m.body}</div>
-                        {m.file_id && <a href={`/api/files/${m.file_id}`} target="_blank" className={`mt-1 block text-xs underline ${mine ? 'text-white' : 'text-brand-700'}`}>📎 {m.file_name ?? 'pièce jointe'}</a>}
+                        {m.file_id && <a href={`/api/files/${m.file_id}`} target="_blank" className={`mt-1 inline-flex items-center gap-1 text-xs underline ${mine ? 'text-white' : 'text-brand-700'}`}><Paperclip className="h-3 w-3 shrink-0" strokeWidth={2} aria-hidden /> {m.file_name ?? 'pièce jointe'}</a>}
                         {mine && <div className="mt-0.5 text-right text-[10px] text-white/70">{m.read_at ? 'Vu ✓✓' : 'Envoyé ✓'}</div>}
                         {admin && m.original_body && <div className="mt-1 border-t border-amber-300 pt-1 text-xs text-red-700">Original : {m.original_body}</div>}
                       </div>

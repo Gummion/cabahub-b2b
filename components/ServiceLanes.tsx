@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Package, ShoppingCart } from 'lucide-react';
 
 /**
  * Les deux services CabaHub côte à côte : « Transport seul » et « Achat + transport ».
@@ -11,7 +12,7 @@ export function ServiceLanes({ advancePct = 70, detailed = false }: { advancePct
       tag: 'Service 1',
       title: 'Transport seul',
       lead: 'Vous avez déjà la marchandise (ou votre fournisseur l’a déjà). On la ramène en Algérie, au kilo.',
-      icon: '📦',
+      Icon: Package,
       tone: 'sky',
       for: 'Pour vous si : vous avez acheté vous-même, un fournisseur livre en Chine, ou vous avez un colis à l’étranger.',
       steps: [
@@ -29,7 +30,7 @@ export function ServiceLanes({ advancePct = 70, detailed = false }: { advancePct
       tag: 'Service 2',
       title: 'Achat + transport',
       lead: 'Vous choisissez un produit, CabaHub l’achète chez le fournisseur vérifié, le contrôle et vous le livre.',
-      icon: '🛒',
+      Icon: ShoppingCart,
       tone: 'amber',
       for: 'Pour vous si : vous n’avez pas de carte internationale, vous ne parlez pas chinois, ou vous voulez un prix tout compris.',
       steps: [
@@ -51,6 +52,7 @@ export function ServiceLanes({ advancePct = 70, detailed = false }: { advancePct
     <div className="grid gap-4 lg:grid-cols-2">
       {lanes.map((l) => {
         const sky = l.tone === 'sky';
+        const Icon = l.Icon;
         return (
           <section
             key={l.id}
@@ -64,7 +66,7 @@ export function ServiceLanes({ advancePct = 70, detailed = false }: { advancePct
                   <span className={`text-[11px] font-bold uppercase tracking-wider ${sky ? 'text-brand-700' : 'text-amber-700'}`}>{l.tag}</span>
                   <h3 className="h-display mt-1 text-2xl sm:text-3xl">{l.title}</h3>
                 </div>
-                <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-xl text-2xl ${sky ? 'bg-brand-50' : 'bg-amber-50'}`} aria-hidden>{l.icon}</span>
+                <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-xl ${sky ? 'bg-brand-50 text-brand-700' : 'bg-amber-50 text-amber-800'}`} aria-hidden><Icon className="h-6 w-6" strokeWidth={1.85} /></span>
               </div>
               <p className="mt-2 text-ink-soft">{l.lead}</p>
               {detailed && <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-sm">{l.for}</p>}

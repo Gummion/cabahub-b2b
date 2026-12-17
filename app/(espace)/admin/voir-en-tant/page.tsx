@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Eye, Globe, Plane, ShieldCheck, Store, type LucideIcon } from 'lucide-react';
 import { Flash, PageHeader, Section } from '@/components/ui';
 import { requireAdmin } from '@/lib/auth';
 import { one, qp } from '@/lib/db';
@@ -7,7 +8,7 @@ export const metadata = { title: 'Voir en tant que' };
 
 type RoleCard = {
   key: string;
-  icon: string;
+  Icon: LucideIcon;
   title: string;
   who: string;
   sees: string[];
@@ -47,7 +48,7 @@ export default async function ViewAs({ searchParams }: { searchParams: Promise<R
   const cards: RoleCard[] = [
     {
       key: 'visiteur',
-      icon: '🌐',
+      Icon: Globe,
       title: 'Visiteur non connecté',
       who: 'Toute personne qui arrive depuis Facebook, Google ou un lien partagé.',
       sees: ['Catalogue produits avec prix livrés en Algérie', 'Coin aéroport : voyages, kilos restants, prix au kg', 'Commande sans compte (suivi par lien)', 'Guide « Comment acheter »'],
@@ -56,7 +57,7 @@ export default async function ViewAs({ searchParams }: { searchParams: Promise<R
     },
     {
       key: 'client',
-      icon: '🏪',
+      Icon: Store,
       title: 'Client (acheteur B2B)',
       who: `Boutiques, revendeurs, entreprises. ${count('client')} comptes actifs.`,
       sees: ['Ses commandes : transport seul, achat CabaHub (70/30), achat par lui-même', 'Paiements à prouver, messagerie masquée', 'Kit d’achat fournisseur et demandes d’aide', 'Documents : bons de commande, mandats, factures'],
@@ -66,7 +67,7 @@ export default async function ViewAs({ searchParams }: { searchParams: Promise<R
     },
     {
       key: 'importer',
-      icon: '✈️',
+      Icon: Plane,
       title: 'Micro-importateur (voyageur)',
       who: `Voyageurs vérifiés qui vendent leurs kilos et achètent sur place. ${count('importer')} comptes actifs.`,
       sees: ['Ses voyages et la capacité restante', 'Commandes reçues et commandes ouvertes du trajet', 'Tarif net au kilo et solde de ses gains', 'Proposer une nouvelle destination (prix validé par l’admin)'],
@@ -76,7 +77,7 @@ export default async function ViewAs({ searchParams }: { searchParams: Promise<R
     },
     {
       key: 'admin',
-      icon: '🛡️',
+      Icon: ShieldCheck,
       title: 'Admin CabaHub',
       who: `Équipe CabaHub. ${count('admin')} compte(s). Le super admin gère aussi les admins.`,
       sees: ['Tout : commandes, utilisateurs, voyages, prix et marges', 'Validation des fournisseurs, routes, paiements', 'Partage des contacts, messages surveillés', 'Catalogue, import, suivi des prix, Meta'],
@@ -99,7 +100,7 @@ export default async function ViewAs({ searchParams }: { searchParams: Promise<R
           return (
             <div key={c.key} className="card flex flex-col p-5">
               <div className="flex items-start gap-3">
-                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-brand-50 text-2xl" aria-hidden>{c.icon}</span>
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700" aria-hidden><c.Icon className="h-5 w-5" strokeWidth={1.85} /></span>
                 <div>
                   <h2 className="font-display text-lg font-bold">{c.title}</h2>
                   <p className="muted text-sm">{c.who}</p>
@@ -120,7 +121,7 @@ export default async function ViewAs({ searchParams }: { searchParams: Promise<R
               <div className="mt-auto flex flex-wrap items-center gap-2 pt-5">
                 {start ? (
                   <>
-                    <a href={start} className="btn-primary btn-sm">👁 Voir {c.key === 'visiteur' ? 'comme un visiteur' : `comme ${c.pick?.company}`}</a>
+                    <a href={start} className="btn-primary btn-sm"><Eye className="h-3.5 w-3.5" strokeWidth={2} aria-hidden /> Voir {c.key === 'visiteur' ? 'comme un visiteur' : `comme ${c.pick?.company}`}</a>
                     {c.pages.slice(1).map(([h, l]) => (
                       <a key={h} href={`${start}&vers=${encodeURIComponent(h)}`} className="btn-ghost btn-sm">{l}</a>
                     ))}
@@ -148,7 +149,7 @@ export default async function ViewAs({ searchParams }: { searchParams: Promise<R
                   <Link href={`/admin/utilisateurs/${u.id}`} className="font-semibold hover:underline">{u.company}</Link>{' '}
                   <span className="text-xs text-ink-soft">CB-{String(u.id).padStart(3, '0')} · {u.role}</span>
                 </span>
-                <a href={`/voir-en-tant/commencer?u=${u.id}`} className="btn-secondary btn-sm">👁 Voir en tant que</a>
+                <a href={`/voir-en-tant/commencer?u=${u.id}`} className="btn-secondary btn-sm"><Eye className="h-3.5 w-3.5" strokeWidth={2} aria-hidden /> Voir en tant que</a>
               </li>
             ))}
           </ul>

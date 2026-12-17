@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { breadcrumbLd, faqLd, JsonLd } from '@/lib/seo';
+import { CreditCard, FileCheck2, Globe, Handshake, type LucideIcon } from 'lucide-react';
 import { BuyModes } from '@/components/BuyModes';
 import { PublicFooter, PublicHeader } from '@/components/brand';
 import { getUser } from '@/lib/auth';
@@ -12,11 +13,11 @@ export const metadata = {
   description: 'Deux façons d’acheter avec CabaHub : CabaHub achète pour vous (acompte puis solde à la livraison) ou vous achetez vous-même et nous ramenons la marchandise.',
 };
 
-const HELP: [string, string, string][] = [
-  ['🤝', 'Négocier pour vous', 'Nous discutons le prix, le minimum et l’emballage avec le fournisseur, en anglais ou en chinois.'],
-  ['🧾', 'Vérifier la facture pro forma', 'Envoyez-la avant de payer : nous contrôlons la société, le montant, le compte bancaire et les conditions.'],
-  ['🌐', 'Traduire et écrire au fournisseur', 'Message prêt à envoyer en anglais et en chinois, ou nous écrivons à votre place.'],
-  ['💳', 'Vous aider à payer', 'Pas de carte internationale ? Passez à « CabaHub achète pour moi » à tout moment avant l’achat : vous payez en dinars.'],
+const HELP: [LucideIcon, string, string][] = [
+  [Handshake, 'Négocier pour vous', 'Nous discutons le prix, le minimum et l’emballage avec le fournisseur, en anglais ou en chinois.'],
+  [FileCheck2, 'Vérifier la facture pro forma', 'Envoyez-la avant de payer : nous contrôlons la société, le montant, le compte bancaire et les conditions.'],
+  [Globe, 'Traduire et écrire au fournisseur', 'Message prêt à envoyer en anglais et en chinois, ou nous écrivons à votre place.'],
+  [CreditCard, 'Vous aider à payer', 'Pas de carte internationale ? Passez à « CabaHub achète pour moi » à tout moment avant l’achat : vous payez en dinars.'],
 ];
 
 const FAQ: [string, string][] = [
@@ -65,8 +66,8 @@ export default async function HowToBuy() {
           <h2 className="h2">Vous achetez vous-même ? CabaHub vous aide</h2>
           <p className="muted mt-1">Depuis votre commande, un bouton « Demander l’aide de CabaHub » : réponse sur WhatsApp.</p>
           <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {HELP.map(([i, t, x]) => (
-              <div key={t} className="card p-5"><div className="text-2xl">{i}</div><div className="mt-2 font-semibold">{t}</div><p className="mt-1 text-sm text-ink-soft">{x}</p></div>
+            {HELP.map(([Icon, t, x]) => (
+              <div key={t} className="card p-5"><div className="text-brand-600" aria-hidden><Icon className="h-6 w-6" strokeWidth={1.85} /></div><div className="mt-2 font-semibold">{t}</div><p className="mt-1 text-sm text-ink-soft">{x}</p></div>
             ))}
           </div>
         </section>

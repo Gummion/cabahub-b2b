@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Banknote, Handshake, Lock, MapPin } from 'lucide-react';
 import { TrackEvent } from '@/components/MetaPixel';
 import { guestOrder } from '@/app/actions/orders';
 import { Logo } from '@/components/brand';
@@ -148,17 +149,20 @@ export default async function TripLanding({
           <div className="space-y-6 lg:col-start-1 lg:row-start-2">
             <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {[
-                ['💰', 'Prix fixé par CabaHub', 'Pas de négociation'],
-                ['🤝', 'Paiement à la remise', 'Pour le transport'],
-                ['🔒', 'Contacts protégés', 'CabaHub suit tout'],
-                ['📍', 'Suivi en direct', 'Étape par étape'],
-              ].map(([i, a, b]) => (
-                <div key={a} className="card p-4 text-center">
-                  <div className="text-2xl">{i}</div>
-                  <div className="mt-1 text-sm font-semibold">{a}</div>
-                  <div className="text-xs text-ink-soft">{b}</div>
-                </div>
-              ))}
+                [Banknote, 'Prix fixé par CabaHub', 'Pas de négociation'],
+                [Handshake, 'Paiement à la remise', 'Pour le transport'],
+                [Lock, 'Contacts protégés', 'CabaHub suit tout'],
+                [MapPin, 'Suivi en direct', 'Étape par étape'],
+              ].map(([Icon, a, b]) => {
+                const ItemIcon = Icon as typeof Banknote;
+                return (
+                  <div key={a as string} className="card p-4 text-center">
+                    <div className="mx-auto flex justify-center text-brand-600" aria-hidden><ItemIcon className="h-6 w-6" strokeWidth={1.85} /></div>
+                    <div className="mt-1 text-sm font-semibold">{a as string}</div>
+                    <div className="text-xs text-ink-soft">{b as string}</div>
+                  </div>
+                );
+              })}
             </section>
 
             {tripProducts.length > 0 && (

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { notFound, permanentRedirect } from 'next/navigation';
+import { Award, Clock, Flame, Hourglass, MapPin, Package, Plane, Truck } from 'lucide-react';
 import { createProductRequest } from '@/app/actions/catalog';
 import { productOrder } from '@/app/actions/orders';
 import { Logo } from '@/components/brand';
@@ -176,10 +177,10 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
                   </div>
                 )}
                 <div className="mt-4 flex flex-wrap gap-2 text-xs font-semibold">
-                  {delivery && <span className="rounded-full bg-emerald-50 px-3 py-1 text-emerald-800 ring-1 ring-emerald-200">🚚 Livré en Algérie le {d(delivery)}</span>}
+                  {delivery && <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-emerald-800 ring-1 ring-emerald-200"><Truck className="h-3.5 w-3.5" strokeWidth={2} aria-hidden /> Livré en Algérie le {d(delivery)}</span>}
                   {supplier && <span className="rounded-full bg-brand-50 px-3 py-1 text-brand-700 ring-1 ring-brand-200">✓ {t.short}</span>}
                   {calc && <span className="rounded-full bg-slate-100 px-3 py-1 text-slate-700 ring-1 ring-slate-200">Dès {calc.moq} {p.unit_label}</span>}
-                  {stats['Ventes'] && <span className="rounded-full bg-orange-50 px-3 py-1 text-orange-800 ring-1 ring-orange-200">🔥 {stats['Ventes']}</span>}
+                  {stats['Ventes'] && <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-50 px-3 py-1 text-orange-800 ring-1 ring-orange-200"><Flame className="h-3.5 w-3.5" strokeWidth={2} aria-hidden /> {stats['Ventes']}</span>}
                   {stats['Note du produit'] && <span className="rounded-full bg-yellow-50 px-3 py-1 text-yellow-800 ring-1 ring-yellow-200">★ {stats['Note du produit']}{stats['Avis'] ? ` (${stats['Avis']} avis)` : ''}</span>}
                 </div>
                 {tiers.length > 1 && calc && (
@@ -209,13 +210,15 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
                   </div>
                 )}
                 {trip && open && (
-                  <p className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">
-                    ⏳ Commandes ouvertes jusqu’au <b>{d(trip.order_deadline)}</b> · plus que <b>{calc?.maxUnits} {p.unit_label}</b> sur ce départ.
+                  <p className="mt-4 flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">
+                    <Hourglass className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} aria-hidden />
+                    <span>Commandes ouvertes jusqu’au <b>{d(trip.order_deadline)}</b> · plus que <b>{calc?.maxUnits} {p.unit_label}</b> sur ce départ.</span>
                   </p>
                 )}
                 {!trip && open && ctx.route && (
-                  <p className="mt-4 rounded-xl bg-brand-50 p-3 text-sm text-brand-900 ring-1 ring-brand-200">
-                    ✈️ Livré par le prochain départ {ctx.route.origin_city} → {ctx.route.dest_city}. CabaHub vous confirme la date sur WhatsApp.
+                  <p className="mt-4 flex items-start gap-2 rounded-xl bg-brand-50 p-3 text-sm text-brand-900 ring-1 ring-brand-200">
+                    <Plane className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} aria-hidden />
+                    <span>Livré par le prochain départ {ctx.route.origin_city} → {ctx.route.dest_city}. CabaHub vous confirme la date sur WhatsApp.</span>
                   </p>
                 )}
                 {p.show_source && p.source_url && <a href={p.source_url} target="_blank" rel="noopener noreferrer" className="link mt-3 inline-block text-sm">Voir la fiche d’origine</a>}
@@ -308,14 +311,17 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
             {(p.lead_time || p.ship_from || p.pack_info || certs.length > 0) && (
               <section className="card grid gap-4 p-6 sm:grid-cols-2">
                 {[
-                  ['⏱️', 'Préparation chez le fournisseur', p.lead_time],
-                  ['📍', 'Expédié depuis', p.ship_from],
-                  ['📦', 'Colis d’une unité', p.pack_info],
-                ].filter((x) => x[2]).map(([i, k, v]) => (
-                  <div key={k} className="flex gap-3"><span className="text-xl">{i}</span><div><div className="text-xs font-semibold uppercase tracking-wide text-ink-soft">{k}</div><div className="text-sm font-medium">{v}</div></div></div>
-                ))}
+                  [Clock, 'Préparation chez le fournisseur', p.lead_time],
+                  [MapPin, 'Expédié depuis', p.ship_from],
+                  [Package, 'Colis d’une unité', p.pack_info],
+                ].filter((x) => x[2]).map(([Icon, k, v]) => {
+                  const MetaIcon = Icon as typeof Clock;
+                  return (
+                    <div key={k as string} className="flex gap-3"><span className="mt-0.5 text-brand-600" aria-hidden><MetaIcon className="h-5 w-5" strokeWidth={1.85} /></span><div><div className="text-xs font-semibold uppercase tracking-wide text-ink-soft">{k as string}</div><div className="text-sm font-medium">{v as string}</div></div></div>
+                  );
+                })}
                 {certs.length > 0 && (
-                  <div className="flex gap-3 sm:col-span-2"><span className="text-xl">🏅</span><div><div className="text-xs font-semibold uppercase tracking-wide text-ink-soft">Certificats et conformité</div><ul className="text-sm font-medium">{certs.map((c: string) => <li key={c}>{c}</li>)}</ul></div></div>
+                  <div className="flex gap-3 sm:col-span-2"><span className="mt-0.5 text-brand-600" aria-hidden><Award className="h-5 w-5" strokeWidth={1.85} /></span><div><div className="text-xs font-semibold uppercase tracking-wide text-ink-soft">Certificats et conformité</div><ul className="text-sm font-medium">{certs.map((c: string) => <li key={c}>{c}</li>)}</ul></div></div>
                 )}
               </section>
             )}

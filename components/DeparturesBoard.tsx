@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Plane } from 'lucide-react';
 import { Row } from '@/lib/db';
 import { n } from '@/lib/format';
 import { tripState } from '@/lib/tripStatus';
@@ -34,7 +35,7 @@ export function DeparturesBoard({ trips, rateByRoute, limit = 8 }: { trips: Row[
     <div className="overflow-hidden rounded-2xl bg-board text-white shadow-xl ring-1 ring-black/40">
       <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3 sm:px-5">
         <div className="flex items-center gap-3">
-          <span className="grid h-9 w-9 place-items-center rounded-lg bg-signal text-lg text-ink" aria-hidden>✈</span>
+          <span className="grid h-9 w-9 place-items-center rounded-lg bg-signal text-lg text-ink" aria-hidden><Plane className="h-5 w-5" strokeWidth={2} /></span>
           <div>
             <div className="flap text-sm text-signal">Départs · Departures · المغادرة</div>
             <div className="text-xs text-white/55">Colis à déposer à l’étranger, livrés en Algérie · 0 DA à payer avant la remise</div>
