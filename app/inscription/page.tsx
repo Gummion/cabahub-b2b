@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { register } from '@/app/actions/auth';
-import { PublicHeader } from '@/components/brand';
+import { PublicFooter, PublicHeader } from '@/components/brand';
+import { SubmitButton } from '@/components/SubmitButton';
 import { ProfileFields } from '@/components/ProfileFields';
 import { Flash } from '@/components/ui';
 import { getUser, homeFor } from '@/lib/auth';
@@ -68,10 +69,11 @@ export default async function Inscription({ searchParams }: { searchParams: Prom
               coordonnées en dehors de la plateforme sans accord de CabaHub, marchandises interdites refusées.
             </span>
           </label>
-          <button className="btn-primary w-full py-3">Créer mon compte</button>
+          <SubmitButton className="btn-primary w-full py-3" pendingText="Création…">Créer mon compte</SubmitButton>
           <p className="text-center muted">Déjà inscrit ? <Link href="/connexion" className="link">Connexion</Link></p>
         </form>
       </main>
+      <PublicFooter />
     </>
   );
 }

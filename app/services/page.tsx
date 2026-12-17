@@ -40,7 +40,7 @@ export default async function Services() {
   const pct = s.advance_pct ?? 70;
   const yes = (v: Cell) => (v === true ? <span className="font-semibold text-emerald-700">✓ Oui</span> : <span>{v}</span>);
   return (
-    <div className="bg-[#f3f5f7]">
+    <div className="bg-canvas">
       <PublicHeader loggedIn={!!user} />
       <JsonLd data={faqLd(FAQ)} />
       <JsonLd data={breadcrumbLd([['Accueil', '/'], ['Nos services', '/services']])} />

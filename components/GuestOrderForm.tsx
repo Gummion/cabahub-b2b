@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from 'react';
 import { Package, ShoppingCart } from 'lucide-react';
+import { SubmitButton } from '@/components/SubmitButton';
 import { computeTotals, PriceInput } from '@/lib/calc';
 
 const fmt = (v: number) => Math.round(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' DA';
@@ -200,7 +201,7 @@ export function GuestOrderForm({
         <span>J’accepte les conditions d’utilisation de CabaHub. CabaHub peut m’appeler pour confirmer la commande.</span>
       </label>
 
-      <button className="btn-primary w-full py-4 text-base">Confirmer ma commande</button>
+      <SubmitButton className="btn-primary w-full py-4 text-base" pendingText="Confirmation…">Confirmer ma commande</SubmitButton>
       <p className="text-center text-xs text-ink-soft">Sans création de compte · Aucun paiement en ligne · Prix figé à la commande</p>
     </form>
   );

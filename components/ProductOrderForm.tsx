@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useRef, useState } from 'react';
+import { SubmitButton } from '@/components/SubmitButton';
 import { ProductCalc, quote } from '@/lib/catalog-shared';
 
 const fmt = (v: number) => Math.round(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' DA';
@@ -192,7 +193,7 @@ export function ProductOrderForm({
         <input type="checkbox" name="cgu" required className="mt-0.5 h-5 w-5 shrink-0 accent-brand-600" />
         <span>{self ? 'J’ai compris que je paie moi-même le fournisseur et que CabaHub ramène la marchandise.' : 'J’ai compris le prix et le paiement en 2 fois.'} J’accepte les conditions de CabaHub, qui m’appelle sur WhatsApp pour confirmer.</span>
       </label>
-      <button className="btn-primary w-full py-4 text-base">{self ? `Réserver le transport · 0 DA aujourd’hui` : `Commander · ${fmt(q.t.total)}`}</button>
+      <SubmitButton className="btn-primary w-full py-4 text-base" pendingText="Envoi…">{self ? `Réserver le transport · 0 DA aujourd’hui` : `Commander · ${fmt(q.t.total)}`}</SubmitButton>
       <p className="text-center text-xs text-ink-soft">Sans création de compte · Confirmation WhatsApp sous 24 h · Prix figé à la commande</p>
     </form>
   );

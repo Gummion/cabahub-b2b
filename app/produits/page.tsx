@@ -59,14 +59,14 @@ export default async function Catalog({ searchParams }: { searchParams: Promise<
   const filtered = !!(q || cat || sp.partenaire || sp.date);
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-canvas">
       <PublicHeader loggedIn={!!user} />
       {q && <TrackEvent name="Search" onceKey={`search-${q}`} params={{ search_string: q, content_category: 'produits' }} />}
-      <section className="relative overflow-hidden text-white" style={{ background: 'linear-gradient(135deg, #1463f3 0%, #0b3a9e 70%, #081f5c 100%)' }}>
+      <section className="bg-brand-hero relative overflow-hidden text-white">
         <div className="absolute -right-24 -top-24 h-80 w-80 rounded-full bg-white/10 blur-2xl" aria-hidden />
         <div className="relative mx-auto max-w-6xl px-4 py-12 sm:py-16">
           <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">Sélection CabaHub · fournisseurs vérifiés</span>
-          <h1 className="mt-4 max-w-3xl text-3xl font-extrabold leading-tight sm:text-5xl">Les produits de Chine, livrés chez vous en Algérie.</h1>
+          <h1 className="h-display mt-4 max-w-3xl text-3xl sm:text-5xl">Les produits de Chine, livrés chez vous en Algérie.</h1>
           <p className="mt-3 max-w-2xl text-white/85">Prix tout compris en dinars, paiement en 2 fois, commande sans compte. Nos importateurs achètent sur place et vous livrent.</p>
           <form action="/produits" className="mt-6 flex max-w-2xl overflow-hidden rounded-2xl bg-white p-1.5 shadow-xl">
             <input name="q" defaultValue={q} placeholder="Rechercher : magnésium, coques iPhone, sacs…" className="min-w-0 flex-1 px-4 text-ink outline-none" aria-label="Rechercher un produit" />
@@ -129,7 +129,7 @@ export default async function Catalog({ searchParams }: { searchParams: Promise<
           <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">{cards.map((c) => <ProductCard key={c.slug} p={c} />)}</div>
         )}
 
-        <section className="mt-12 grid gap-4 rounded-3xl bg-white p-6 ring-1 ring-slate-200 sm:grid-cols-3 sm:p-8">
+        <section className="mt-12 grid gap-4 rounded-2xl bg-white p-6 ring-1 ring-slate-200 sm:grid-cols-3 sm:p-8">
           {[
             ['1', 'Vous choisissez', 'Un produit du catalogue, ou vous nous envoyez un lien. Le prix tout compris s’affiche tout de suite.'],
             ['2', 'Nous organisons', 'CabaHub confirme sur WhatsApp. Un importateur vérifié achète chez le fournisseur et contrôle la marchandise.'],
@@ -147,7 +147,7 @@ export default async function Catalog({ searchParams }: { searchParams: Promise<
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <span className="text-xs font-bold uppercase tracking-wider text-brand-600">Ils travaillent avec nous</span>
-                <h2 className="mt-1 text-2xl font-extrabold">Nos fournisseurs vérifiés</h2>
+                <h2 className="h-display mt-1 text-2xl">Nos fournisseurs vérifiés</h2>
                 <p className="muted">Évalués par CabaHub : licence, qualité, délais et documents.</p>
               </div>
               <Link href="/fournisseurs" className="btn-secondary">Tous les fournisseurs</Link>
@@ -156,9 +156,9 @@ export default async function Catalog({ searchParams }: { searchParams: Promise<
           </section>
         )}
 
-        <div className="mt-12 flex flex-col items-start justify-between gap-4 rounded-3xl p-8 text-white sm:flex-row sm:items-center" style={{ background: 'linear-gradient(135deg, #0b3a9e, #1463f3)' }}>
+        <div className="bg-brand-hero mt-12 flex flex-col items-start justify-between gap-4 rounded-2xl p-8 text-white sm:flex-row sm:items-center">
           <div>
-            <h2 className="text-2xl font-extrabold">Vous avez vu un produit ailleurs ?</h2>
+            <h2 className="h-display text-2xl">Vous avez vu un produit ailleurs ?</h2>
             <p className="text-white/85">Made-in-China, Alibaba, 1688 ou une simple photo : nous vérifions le fournisseur et vous donnons le prix livré en Algérie.</p>
           </div>
           <Link href="/demander" className="shrink-0 rounded-xl bg-white px-6 py-3 font-semibold text-brand-700">Envoyer un lien</Link>

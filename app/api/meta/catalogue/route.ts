@@ -1,12 +1,16 @@
 import { catalogCards } from '@/lib/catalog';
 import { qp } from '@/lib/db';
+import { csvFormulaSafe } from '@/lib/security';
 
 export const dynamic = 'force-dynamic';
 
 const SITE = 'https://www.cabahub2b.com';
 
-/** CSV : guillemets doublés, pas de retour à la ligne dans un champ. */
-const cell = (v: unknown) => `"${String(v ?? '').replace(/\r?\n+/g, ' ').replace(/"/g, '""').trim()}"`;
+/** CSV : guillemets doublés, protection contre les formules, pas de retour à la ligne dans un champ. */
+const cell = (v: unknown) => {
+  const flat = String(v ?? '').replace(/\r?\n+/g, ' ').trim();
+  return `"${csvFormulaSafe(flat).replace(/"/g, '""')}"`;
+};
 
 /**
  * Flux du catalogue Meta (publicités catalogue Advantage+) : un produit par ligne, identifiant « P-<id> » identique

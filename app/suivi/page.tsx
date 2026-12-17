@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { PublicFooter, PublicHeader } from '@/components/brand';
 import { Flash } from '@/components/ui';
+import { SubmitButton } from '@/components/SubmitButton';
 import { lookupOrder } from '@/app/actions/track';
 import { getUser } from '@/lib/auth';
 
@@ -11,7 +12,7 @@ export default async function TrackLookup({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   const user = await getUser();
   return (
-    <div className="bg-[#f3f5f7]">
+    <div className="bg-canvas">
       <PublicHeader loggedIn={!!user} />
       <main className="mx-auto max-w-lg px-4 py-10">
         <div className="card p-6 sm:p-8">
@@ -28,7 +29,7 @@ export default async function TrackLookup({ searchParams }: { searchParams: Prom
               <span className="label">Téléphone utilisé pour commander</span>
               <input name="phone" required type="tel" inputMode="tel" autoComplete="tel" placeholder="0555 12 34 56" className="input" />
             </label>
-            <button className="btn-primary w-full py-3">Voir ma commande</button>
+            <SubmitButton className="btn-primary w-full py-3" pendingText="Recherche…">Voir ma commande</SubmitButton>
           </form>
           <div className="mt-6 border-t border-slate-200 pt-4 text-sm text-ink-soft">
             Vous avez un compte ? <Link href="/connexion" className="link">Connectez-vous</Link> pour voir toutes vos commandes, envoyer vos preuves de paiement et discuter avec CabaHub.

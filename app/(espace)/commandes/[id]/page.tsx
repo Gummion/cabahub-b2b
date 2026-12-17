@@ -139,7 +139,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
             {o.guest_confirmed_at ? <>Confirmée le {dt(o.guest_confirmed_at)}.</> : <>À confirmer avec le client : l’importateur ne peut pas l’accepter avant.</>}
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
-            {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className="btn-sm inline-flex items-center gap-1.5 rounded-lg bg-[#25D366] px-3 py-1.5 font-semibold text-white">WhatsApp au client</a>}
+            {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className="btn-whatsapp btn-sm">WhatsApp au client</a>}
             {o.client_phone && <a href={`tel:${o.client_phone}`} className="btn-secondary btn-sm">Appeler</a>}
             {!o.guest_confirmed_at && (
               <form action={confirmGuestOrder} className="flex gap-2">

@@ -46,7 +46,7 @@ export async function PublicHeader({ loggedIn }: { loggedIn: boolean }) {
         </Link>
         <form action="/recherche" role="search" className="order-3 flex w-full overflow-hidden rounded-xl ring-2 ring-brand-600 md:order-none md:mx-2 md:flex-1">
           <label className="sr-only" htmlFor="scope">Rechercher dans</label>
-          <select id="scope" name="scope" className="hidden border-0 border-r border-slate-200 bg-slate-50 px-3 text-sm font-semibold text-ink focus:outline-none sm:block">
+          <select id="scope" name="scope" className="hidden shrink-0 whitespace-nowrap border-0 border-r border-slate-200 bg-slate-50 px-3 text-sm font-semibold text-ink focus:outline-none sm:block">
             <option value="produits">Produits</option>
             <option value="voyages">Voyages</option>
           </select>
@@ -66,8 +66,8 @@ export async function PublicHeader({ loggedIn }: { loggedIn: boolean }) {
                 <span className="block text-[11px] text-ink-soft">Bonjour, identifiez-vous</span>
                 <span className="text-sm font-semibold">Connexion</span>
               </Link>
-              <Link href="/connexion" className="btn-ghost lg:hidden">Connexion</Link>
-              <Link href="/inscription" className="btn-primary">Créer un compte</Link>
+              <Link href="/connexion" className="btn-ghost whitespace-nowrap px-2.5 py-2 text-xs sm:px-4 sm:py-2.5 sm:text-sm lg:hidden">Connexion</Link>
+              <Link href="/inscription" className="btn-primary whitespace-nowrap px-3 py-2 text-xs sm:px-4 sm:py-2.5 sm:text-sm">Créer un compte</Link>
             </>
           )}
         </div>
@@ -75,7 +75,7 @@ export async function PublicHeader({ loggedIn }: { loggedIn: boolean }) {
 
       {/* Catégories et services */}
       <nav aria-label="Catégories et services" className="border-t border-slate-200/80">
-        <div className="mx-auto flex max-w-7xl items-center gap-1 overflow-x-auto px-2 text-sm [scrollbar-width:none] md:px-4">
+        <div className="mx-auto flex max-w-7xl items-center gap-1 overflow-x-auto px-2 pr-6 text-sm [mask-image:linear-gradient(90deg,#000_92%,transparent)] [scrollbar-width:none] md:px-4 md:[mask-image:none]">
           <details className="group relative hidden shrink-0 md:block">
             <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-3 py-2.5 font-semibold hover:bg-slate-50">
               <Menu className="h-4 w-4" strokeWidth={2} aria-hidden /> Toutes les catégories

@@ -361,3 +361,17 @@ CREATE INDEX IF NOT EXISTS analytics_events_ts ON analytics_events (ts);
 CREATE INDEX IF NOT EXISTS analytics_events_sid ON analytics_events (sid, ts);
 CREATE INDEX IF NOT EXISTS analytics_events_vid ON analytics_events (vid);
 CREATE INDEX IF NOT EXISTS analytics_events_kind_name ON analytics_events (kind, name, ts);
+
+-- Index de performance pour les requêtes fréquentes
+CREATE INDEX IF NOT EXISTS orders_status_created ON orders (status, created_at DESC);
+CREATE INDEX IF NOT EXISTS orders_route ON orders (route_id);
+CREATE INDEX IF NOT EXISTS orders_supplier ON orders (supplier_id);
+CREATE INDEX IF NOT EXISTS trips_status_deadline ON trips (status, order_deadline);
+CREATE INDEX IF NOT EXISTS trips_importer ON trips (importer_id, depart_date DESC);
+CREATE INDEX IF NOT EXISTS trips_route ON trips (route_id);
+CREATE INDEX IF NOT EXISTS products_status_featured ON products (status, featured DESC, created_at DESC);
+CREATE INDEX IF NOT EXISTS products_supplier ON products (supplier_id);
+CREATE INDEX IF NOT EXISTS products_trip ON products (trip_id);
+CREATE INDEX IF NOT EXISTS payments_order ON payments (order_id);
+CREATE INDEX IF NOT EXISTS order_events_order ON order_events (order_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS audit_action_created ON audit_log (action, created_at DESC);

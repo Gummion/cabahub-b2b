@@ -6,6 +6,7 @@ import { getUser, isAdmin, requireAdmin, requireUser } from '@/lib/auth';
 import { parseTiers, parseVariants, slugify } from '@/lib/catalog';
 import { cleanImport, ImportData, parseText, platformOf } from '@/lib/productParse';
 import { one, qp } from '@/lib/db';
+import { safeExternalUrl, safeFetchExternal } from '@/lib/security';
 import { audit, normPhone, notify, notifyAdmins, num, saveBuffer, saveFile, str } from '@/lib/util';
 
 function fail(path: string, msg: string): never {
@@ -140,17 +141,6 @@ function meta(html: string, key: string) {
   return decode((a?.[1] ?? b?.[1] ?? '').trim());
 }
 
-function safeUrl(raw: string) {
-  try {
-    const u = new URL(raw);
-    if (!/^https?:$/.test(u.protocol)) return null;
-    if (/^(localhost|127\.|10\.|192\.168\.|169\.254\.|0\.|\[)/.test(u.hostname) || u.hostname.endsWith('.local')) return null;
-    return u;
-  } catch {
-    return null;
-  }
-}
-
 export type LinkInfo = ImportData & { ok: boolean; message?: string };
 
 const BLOCKED_MSG =
@@ -158,19 +148,19 @@ const BLOCKED_MSG =
 
 export async function fetchProductInfo(url: string): Promise<LinkInfo> {
   await requireAdmin();
-  const u = safeUrl(url.trim());
+  const u = safeExternalUrl(url.trim());
   if (!u) return { ok: false, message: 'Lien invalide.' };
   const platform = platformOf(u.href);
   try {
-    const res = await fetch(u, {
+    const res = await safeFetchExternal(u, {
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36',
         'Accept-Language': 'fr,en;q=0.8',
         Accept: 'text/html',
       },
-      redirect: 'follow',
-      signal: AbortSignal.timeout(9000),
+      timeoutMs: 9000,
     });
+    if (!res) return { ok: false, platform, message: BLOCKED_MSG };
     const final = new URL(res.url || u.href);
     if (final.pathname === '/' && u.pathname !== '/') return { ok: false, platform, message: BLOCKED_MSG };
     const html = (await res.text()).slice(0, 2_000_000);
@@ -202,10 +192,11 @@ export async function fetchProductInfo(url: string): Promise<LinkInfo> {
 }
 
 async function downloadImage(url: string, owner: number) {
-  const u = safeUrl(url);
+  const u = safeExternalUrl(url);
   if (!u) return null;
   try {
-    const r = await fetch(u, { headers: { 'User-Agent': 'Mozilla/5.0', Referer: u.origin }, signal: AbortSignal.timeout(9000) });
+    const r = await safeFetchExternal(u, { headers: { 'User-Agent': 'Mozilla/5.0', Referer: u.origin }, timeoutMs: 9000 });
+    if (!r) return null;
     const mime = (r.headers.get('content-type') ?? '').split(';')[0];
     if (!r.ok || !/^image\/(jpeg|png|webp)$/.test(mime)) return null;
     const buf = Buffer.from(await r.arrayBuffer());
@@ -430,7 +421,7 @@ export async function createProductRequest(fd: FormData) {
   const name = str(fd.get('name')) || u?.full_name || u?.company || '';
   const phone = normPhone(str(fd.get('phone')) || u?.phone || '');
   if (!url && !title) fail(back, 'Collez le lien du produit ou décrivez-le.');
-  if (url && !safeUrl(url)) fail(back, 'Le lien n’est pas valide. Il doit commencer par https://');
+  if (url && !safeExternalUrl(url)) fail(back, 'Le lien n’est pas valide. Il doit commencer par https://');
   if (name.length < 2) fail(back, 'Indiquez votre nom.');
   if (!/^\+\d{11,14}$/.test(phone)) fail(back, 'Numéro de téléphone invalide. Exemple : 0555 12 34 56.');
   const recent = await one(`SELECT COUNT(*)::int AS c FROM product_requests WHERE phone = $1 AND created_at > now() - interval '1 hour'`, [phone]);

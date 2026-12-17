@@ -77,7 +77,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
                       <span className="muted">· {g.guest_name} · {g.guest_wilaya} · {g.phone} · {g.origin_city} → {g.dest_city} · {dt(g.created_at)}</span>
                     </div>
                     <div className="flex gap-2">
-                      {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className="rounded-lg bg-[#25D366] px-3 py-1.5 text-sm font-semibold text-white">WhatsApp</a>}
+                      {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className="btn-whatsapp">WhatsApp</a>}
                       <Link href={`/commandes/${g.id}`} className="btn-secondary btn-sm">Ouvrir</Link>
                     </div>
                   </li>

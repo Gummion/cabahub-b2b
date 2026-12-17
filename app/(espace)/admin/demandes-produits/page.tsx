@@ -38,7 +38,7 @@ export default async function ProductRequests({ searchParams }: { searchParams: 
                   {r.file_id && <a href={`/api/files/${r.file_id}`} target="_blank" className="link text-sm">Photo jointe</a>}
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className="rounded-lg bg-[#25D366] px-3 py-1.5 text-sm font-semibold text-white">WhatsApp</a>}
+                  {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className="btn-whatsapp">WhatsApp</a>}
                   {r.slug ? (
                     <Link href={`/produits/${r.slug}`} target="_blank" className="btn-secondary btn-sm">Voir le produit</Link>
                   ) : (

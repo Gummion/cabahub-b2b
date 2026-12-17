@@ -1,6 +1,7 @@
 import { createProductRequest } from '@/app/actions/catalog';
 import { PublicFooter, PublicHeader } from '@/components/brand';
 import { Flash } from '@/components/ui';
+import { SubmitButton } from '@/components/SubmitButton';
 import { getUser } from '@/lib/auth';
 import { WILAYAS } from '@/lib/wilayas';
 
@@ -14,12 +15,12 @@ export default async function RequestProduct({ searchParams }: { searchParams: P
   const sp = await searchParams;
   const u = await getUser();
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-canvas">
       <PublicHeader loggedIn={!!(await getUser())} />
       <main className="mx-auto grid max-w-5xl gap-8 px-4 py-10 lg:grid-cols-[1fr_420px]">
         <div>
           <span className="text-xs font-bold uppercase tracking-wider text-brand-600">Vous ne cherchez plus, nous trouvons</span>
-          <h1 className="mt-1 text-3xl font-extrabold tracking-tight">Envoyez-nous le lien du produit</h1>
+          <h1 className="h1 mt-1">Envoyez-nous le lien du produit</h1>
           <p className="muted mt-3">Made-in-China, Alibaba, 1688, AliExpress ou n’importe quel site, ou même une simple photo.</p>
           <ol className="mt-6 space-y-4">
             {[
@@ -57,7 +58,7 @@ export default async function RequestProduct({ searchParams }: { searchParams: P
                 <select name="wilaya" className="input" defaultValue=""><option value="">Choisir…</option>{WILAYAS.map((w) => <option key={w}>{w}</option>)}</select>
               </label>
             </div>
-            <button className="btn-primary w-full py-3">Recevoir mon prix tout compris</button>
+            <SubmitButton className="btn-primary w-full py-3" pendingText="Envoi…">Recevoir mon prix tout compris</SubmitButton>
           </form>
         </div>
       </main>

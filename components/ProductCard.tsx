@@ -35,7 +35,7 @@ export function ProductCard({ p }: { p: CardProduct }) {
         <div className="mt-auto pt-3">
           {p.perUnit > 0 ? (
             <div>
-              <span className="text-base font-extrabold text-ink sm:text-xl">{n(p.perUnit)} DA</span><span className="text-xs text-ink-soft sm:text-sm"> / {p.unit}</span>
+              <span className="text-base font-extrabold tabular-nums text-ink sm:text-xl">{n(p.perUnit)} DA</span><span className="text-xs text-ink-soft sm:text-sm"> / {p.unit}</span>
               <div className="text-[11px] leading-tight text-ink-soft">tout compris, pour {p.refQty} {p.unit}</div>
             </div>
           ) : (

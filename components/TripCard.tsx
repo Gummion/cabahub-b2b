@@ -21,7 +21,7 @@ export function TripCard({ t, clientRate, href }: { t: Row; clientRate?: number;
         </div>
         {clientRate != null && (
           <div className="text-right">
-            <div className="whitespace-nowrap text-lg font-bold text-brand-600">{n(clientRate)} DA</div>
+            <div className="whitespace-nowrap text-lg font-bold tabular-nums text-brand-600">{n(clientRate)} DA</div>
             <div className="text-xs text-ink-soft">par kg</div>
           </div>
         )}

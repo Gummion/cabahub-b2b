@@ -29,14 +29,14 @@ export default async function SupplierStore({ params }: { params: Promise<{ id: 
     [s.hotel_delivery, 'Livraison directe à nos importateurs'],
   ];
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-canvas">
       <PublicHeader loggedIn={!!user} />
-      <section className="text-white" style={{ background: 'linear-gradient(135deg, #1463f3 0%, #0b3a9e 70%, #081f5c 100%)' }}>
+      <section className="bg-brand-hero text-white">
         <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10 sm:flex-row sm:items-center">
-          <div className="grid h-24 w-24 shrink-0 place-items-center rounded-3xl bg-white text-3xl font-extrabold text-brand-700 shadow-xl">{code.slice(2)}</div>
+          <div className="grid h-24 w-24 shrink-0 place-items-center rounded-2xl bg-white text-3xl font-extrabold tabular-nums text-brand-700 shadow-xl">{code.slice(2)}</div>
           <div className="flex-1">
             <div className="text-sm text-white/80">{[s.kind === 'usine' ? 'Usine / fabricant' : s.kind === 'negoce' ? 'Société de négoce' : 'Grossiste', s.city, s.country].filter(Boolean).join(' · ')}</div>
-            <h1 className="text-3xl font-extrabold">Fournisseur {code}</h1>
+            <h1 className="h-display text-3xl text-white">Fournisseur {code}</h1>
             <span className="mt-2 inline-block rounded-full bg-white px-3 py-1 text-xs font-bold text-brand-700">✓ {t.label}</span>
           </div>
           <div className="grid grid-cols-3 gap-3 text-center">

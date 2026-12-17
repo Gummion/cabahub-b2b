@@ -1,10 +1,24 @@
+import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { SignJWT, jwtVerify } from 'jose';
 import { one, Row } from './db';
 
 const COOKIE = 'cabahub_session';
-const secret = () => new TextEncoder().encode(process.env.SESSION_SECRET || 'dev-secret-change-me');
+const DEV_SECRET = 'dev-secret-change-me';
+const secret = () => {
+  const s = process.env.SESSION_SECRET;
+  if (!s) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('SESSION_SECRET est obligatoire en production.');
+    }
+    return new TextEncoder().encode(DEV_SECRET);
+  }
+  if (process.env.NODE_ENV === 'production' && s.length < 32) {
+    throw new Error('SESSION_SECRET doit contenir au moins 32 caractères en production.');
+  }
+  return new TextEncoder().encode(s);
+};
 
 export type Role = 'superadmin' | 'admin' | 'client' | 'importer';
 
@@ -27,8 +41,10 @@ export async function destroySession() {
   (await cookies()).delete(COOKIE);
 }
 
+const withCache = typeof cache === 'function' ? cache : <T extends (...args: any[]) => any>(fn: T) => fn;
+
 /** Utilisateur réellement connecté (jamais remplacé par « Voir en tant que »). */
-export async function getRealUser(): Promise<Row | null> {
+export const getRealUser = withCache(async (): Promise<Row | null> => {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
   try {
@@ -39,7 +55,7 @@ export async function getRealUser(): Promise<Row | null> {
   } catch {
     return null;
   }
-}
+});
 
 /* ── « Voir en tant que » (admin) ─────────────────────────────────────────────
    Un admin peut parcourir le site exactement comme un client, un importateur, un autre admin
@@ -57,7 +73,7 @@ export async function signViewAs(adminId: number, target: number | 'visitor') {
     .sign(secret());
 }
 
-export async function getViewAs(): Promise<ViewAs | null> {
+export const getViewAs = withCache(async (): Promise<ViewAs | null> => {
   const token = (await cookies()).get(VIEW_AS_COOKIE)?.value;
   if (!token) return null;
   try {
@@ -71,7 +87,7 @@ export async function getViewAs(): Promise<ViewAs | null> {
   } catch {
     return null;
   }
-}
+});
 
 /** Utilisateur vu par les pages : le compte observé si l’admin utilise « Voir en tant que ». */
 export async function getUser(): Promise<Row | null> {

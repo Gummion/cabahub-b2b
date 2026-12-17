@@ -109,19 +109,67 @@ async function insertOrder(fd: FormData, ctx: OrderCtx) {
     if (Number(used?.s ?? 0) + goods > cap) fail(formPath, `Le budget d’achat restant sur ce voyage est de ${Math.max(0, cap - Number(used?.s ?? 0))} ${pricing.currency}.`);
   }
   const t = computeTotals(pricing, { type, weightKg: weight, goodsForeign: goods });
-  // Réservation atomique des kilos : verrou par voyage, puis insertion seulement s’il reste la place.
-  const ins = `INSERT INTO orders (number, public_token, client_id, route_id, trip_id, importer_id, type, status, est_weight_kg, goods_est_foreign,
-       currency, rate_da, importer_rate_da, margin_pct, purchase_pct, purchase_min_da, service_fee_da, min_kg,
-       total_client_da, importer_earn_da, cabahub_da, delivery_code, supplier_info, notes, created_by)
-     SELECT $1,$2,$3,$4,$5::int,$6,$7,'open',$8::numeric,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24
-     WHERE $5::int IS NULL OR (SELECT t.capacity_kg - COALESCE((SELECT SUM(COALESCE(final_weight_kg, est_weight_kg)) FROM orders
-             WHERE trip_id = t.id AND status <> 'cancelled'), 0) FROM trips t WHERE t.id = $5::int) >= $8::numeric
-     RETURNING id`;
+  // Réservation atomique des kilos et du budget d’achat : verrou par voyage, numéro final + lignes dans la même transaction.
+  const ins = `WITH next_id AS (
+       SELECT nextval(pg_get_serial_sequence('orders', 'id')) AS id
+     ),
+     ins AS (
+       INSERT INTO orders (
+         id, number, public_token, client_id, route_id, trip_id, importer_id, type, status,
+         est_weight_kg, goods_est_foreign, currency, rate_da, importer_rate_da, margin_pct,
+         purchase_pct, purchase_min_da, service_fee_da, min_kg, total_client_da, importer_earn_da,
+         cabahub_da, delivery_code, supplier_info, notes, created_by,
+         advance_pct, source, guest_name, guest_wilaya, local_fees_foreign,
+         supplier_contact, supplier_address, product_id, supplier_id
+       )
+       SELECT
+         n.id, 'CB-' || lpad(n.id::text, 5, '0'), $1, $2, $3, $4::int, $5, $6, 'open',
+         $7::numeric, $8::numeric, $9, $10, $11, $12,
+         $13, $14, $15, $16, $17, $18,
+         $19, $20, $21, $22, $23,
+         $24, $25, $26, $27, $28,
+         $29, $30, $31, $32
+       FROM next_id n
+       WHERE $4::int IS NULL OR EXISTS (
+         SELECT 1 FROM trips t
+         WHERE t.id = $4::int
+           AND t.status = 'published'
+           AND (
+             t.capacity_kg - COALESCE((SELECT SUM(COALESCE(final_weight_kg, est_weight_kg)) FROM orders WHERE trip_id = t.id AND status <> 'cancelled'), 0)
+           ) >= $7::numeric
+           AND (
+             $6 <> 'buy_advance' OR (
+               LEAST(t.buy_budget_eur, COALESCE((SELECT purchase_cap_eur FROM users WHERE id = t.importer_id), 0))
+               - COALESCE((SELECT SUM(goods_est_foreign) FROM orders WHERE trip_id = t.id AND type = 'buy_advance' AND status <> 'cancelled'), 0)
+             ) >= $8::numeric
+           )
+       )
+       RETURNING id, number, public_token
+     ),
+     ins_items AS (
+       INSERT INTO order_items (order_id, label, url, qty, unit_price, details, replacement_ok)
+       SELECT ins.id, x.label, NULLIF(x.url, ''), x.qty, x.unit_price, NULLIF(x.details, ''), x.replacement_ok
+       FROM ins
+       CROSS JOIN jsonb_to_recordset($33::jsonb) AS x(label text, url text, qty numeric, unit_price numeric, details text, replacement_ok boolean)
+       RETURNING id
+     )
+     SELECT id, number, public_token FROM ins`;
+  const itemRows = items.map((it) => ({
+    label: it.label || it.url.slice(0, 80),
+    url: it.url || '',
+    qty: it.qty,
+    unit_price: it.price,
+    details: it.details || '',
+    replacement_ok: it.repl,
+  }));
   const insParams = [
-    'TMP-' + randomToken(6), randomToken(12), clientId, routeId, trip?.id ?? null, trip?.importer_id ?? null, type, weight, goods,
-    pricing.currency, pricing.rateDa, pricing.importerRateDa, pricing.marginPct, pricing.purchasePct, pricing.purchaseMinDa,
-    pricing.serviceFeeDa, pricing.minKg, t.total, t.importerEarn, t.cabahub, code4(),
-    str(fd.get('supplier_info')) || null, str(fd.get('notes')) || null, ctx.actorId,
+    randomToken(12), clientId, routeId, trip?.id ?? null, trip?.importer_id ?? null, type,
+    weight, goods, pricing.currency, pricing.rateDa, pricing.importerRateDa, pricing.marginPct,
+    pricing.purchasePct, pricing.purchaseMinDa, pricing.serviceFeeDa, pricing.minKg, t.total, t.importerEarn,
+    t.cabahub, code4(), str(fd.get('supplier_info')) || null, str(fd.get('notes')) || null, ctx.actorId,
+    type === 'buy_advance' ? (pricing.advancePct ?? 70) : null, ctx.source, ctx.guestName ?? null, ctx.guestWilaya ?? null, localFees,
+    type === 'transport' ? null : str(fd.get('supplier_contact')) || null, type === 'transport' ? null : str(fd.get('supplier_address')) || null,
+    ctx.productId ?? null, ctx.supplierId ?? null, JSON.stringify(itemRows),
   ];
   const res = trip
     ? await tx([
@@ -130,23 +178,9 @@ async function insertOrder(fd: FormData, ctx: OrderCtx) {
       ])
     : [[], await qp(ins, insParams)];
   const o = res[1][0];
-  if (!o) fail(formPath, 'Il ne reste pas assez de kilos sur ce voyage : un autre client vient de réserver. Choisissez un poids plus petit ou un autre départ.');
+  if (!o) fail(formPath, 'Capacité ou budget d’achat insuffisant sur ce voyage : un autre client vient de réserver.');
   const id = o.id as number;
-  const number = 'CB-' + String(id).padStart(5, '0');
-  if (type === 'buy_advance') await qp('UPDATE orders SET advance_pct = $1 WHERE id = $2', [pricing.advancePct ?? 70, id]);
-  await qp(
-    `UPDATE orders SET number = $1, source = $3, guest_name = $4, guest_wilaya = $5, local_fees_foreign = $6,
-       supplier_contact = $7, supplier_address = $8, product_id = $9, supplier_id = $10 WHERE id = $2`,
-    [number, id, ctx.source, ctx.guestName ?? null, ctx.guestWilaya ?? null, localFees,
-     type === 'transport' ? null : str(fd.get('supplier_contact')) || null, type === 'transport' ? null : str(fd.get('supplier_address')) || null,
-     ctx.productId ?? null, ctx.supplierId ?? null],
-  );
-  for (const it of items) {
-    await qp(
-      'INSERT INTO order_items (order_id, label, url, qty, unit_price, details, replacement_ok) VALUES ($1,$2,$3,$4,$5,$6,$7)',
-      [id, it.label || it.url.slice(0, 80), it.url || null, it.qty, it.price, it.details || null, it.repl],
-    );
-  }
+  const number = o.number as string;
   try {
     for (const f of fd.getAll('attachments')) {
       const saved = await saveFile(f, clientId, 'piece_commande', id);
@@ -171,8 +205,7 @@ async function insertOrder(fd: FormData, ctx: OrderCtx) {
     for (const i of imps) await notify(i.importer_id, `Nouvelle commande ouverte ${number} sur votre trajet`, `/commandes/${id}`);
   }
   if (admin) await notify(clientId, `CabaHub a créé la commande ${number} pour vous. Vérifiez-la.`, `/commandes/${id}`);
-  const tok = await one('SELECT public_token FROM orders WHERE id = $1', [id]);
-  return { id, number, token: tok!.public_token as string, total: t.total };
+  return { id, number, token: o.public_token as string, total: t.total };
 }
 
 /* ---------------- Commande sans compte (page publique d’un voyage) ---------------- */
@@ -327,7 +360,30 @@ export async function acceptOrder(fd: FormData) {
     const cap = Math.min(Number(trip.buy_budget_eur), Number(imp?.purchase_cap_eur ?? 0));
     if (Number(used?.s ?? 0) + Number(o.goods_est_foreign) > cap) fail(path, 'Ce montant d’achat dépasse votre budget ou votre plafond sur ce voyage.');
   }
-  await qp(`UPDATE orders SET importer_id = $1, trip_id = $2, status = 'accepted', updated_at = now() WHERE id = $3`, [importerId, trip.id, o.id]);
+  const acceptRes = await tx([
+    { text: 'SELECT pg_advisory_xact_lock(7300000 + $1::int)', params: [trip.id] },
+    {
+      text: `UPDATE orders o
+             SET importer_id = $1, trip_id = $2, status = 'accepted', updated_at = now()
+             WHERE o.id = $3
+               AND o.status = 'open'
+               AND (o.importer_id IS NULL OR o.importer_id = $1 OR $4::boolean)
+               AND (
+                 SELECT t.capacity_kg - COALESCE((SELECT SUM(COALESCE(final_weight_kg, est_weight_kg)) FROM orders WHERE trip_id = t.id AND status <> 'cancelled' AND id <> o.id), 0)
+                 FROM trips t WHERE t.id = $2 AND t.status IN ('published', 'full')
+               ) >= o.est_weight_kg
+               AND (
+                 o.type <> 'buy_advance' OR (
+                   SELECT LEAST(t.buy_budget_eur, COALESCE(u.purchase_cap_eur, 0))
+                          - COALESCE((SELECT SUM(goods_est_foreign) FROM orders WHERE trip_id = t.id AND type = 'buy_advance' AND status <> 'cancelled' AND id <> o.id), 0)
+                   FROM trips t JOIN users u ON u.id = $1 WHERE t.id = $2
+                 ) >= o.goods_est_foreign
+               )
+             RETURNING o.id`,
+      params: [importerId, trip.id, o.id, isAdmin(u)],
+    },
+  ]);
+  if (!acceptRes[1][0]) fail(path, 'Commande déjà acceptée ou capacité/budget insuffisant sur ce voyage.');
   await ensurePayments(o.id);
   await addEvent(o.id, 'accepted', isAdmin(u) ? 'Attribuée par CabaHub' : 'Acceptée par l’importateur', u.id);
   await audit(u.id, 'commande_acceptee', 'order', o.id, { importerId, tripId: trip.id });
@@ -408,6 +464,13 @@ export async function advanceOrder(fd: FormData) {
     note = `Remise : ${h}`;
   }
   if (target === 'delivered') {
+    const badCodes = await one(
+      `SELECT COUNT(*)::int AS c FROM order_events WHERE order_id = $1 AND note = 'Code de remise incorrect saisi' AND created_at > now() - interval '1 hour'`,
+      [o.id],
+    );
+    if (Number(badCodes?.c ?? 0) >= 5) {
+      fail(path, 'Trop de tentatives de code erronées pour cette commande. Patientez 1 heure ou contactez CabaHub.');
+    }
     if (str(fd.get('code')) !== o.delivery_code) {
       await addEvent(o.id, null, 'Code de remise incorrect saisi', u.id);
       fail(path, 'Code incorrect. Demandez au client le code affiché dans son espace.');

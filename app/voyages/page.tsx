@@ -37,7 +37,7 @@ export default async function Voyages({ searchParams }: { searchParams: Promise<
     return `/voyages${s ? `?${s}` : ''}`;
   };
   return (
-    <div className="bg-[#f3f5f7]">
+    <div className="bg-canvas">
       <PublicHeader loggedIn={!!user} />
       {q && <TrackEvent name="Search" onceKey={`search-${q}`} params={{ search_string: q, content_category: 'voyages' }} />}
       <section className="bg-board text-white">

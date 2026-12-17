@@ -32,14 +32,14 @@ export default async function HowToBuy() {
   const [user, s] = await Promise.all([getUser(), getSettings()]);
   const pct = s.advance_pct ?? 70;
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-canvas">
       <PublicHeader loggedIn={!!user} />
       <JsonLd data={faqLd(FAQ)} />
       <JsonLd data={breadcrumbLd([['Accueil', '/'], ['Comment acheter', '/comment-acheter']])} />
-      <section className="text-white" style={{ background: 'linear-gradient(135deg, #1463f3 0%, #0b3a9e 70%, #081f5c 100%)' }}>
+      <section className="bg-brand-hero text-white">
         <div className="mx-auto max-w-5xl px-4 py-12">
           <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">Guide de l’acheteur</span>
-          <h1 className="mt-4 text-3xl font-extrabold sm:text-4xl">Acheter en Chine depuis l’Algérie, simplement</h1>
+          <h1 className="h-display mt-4 text-3xl sm:text-4xl">Acheter en Chine depuis l’Algérie, simplement</h1>
           <p className="mt-3 max-w-2xl text-white/85">
             Deux façons de faire : CabaHub achète pour vous, ou vous achetez vous-même et nous ramenons la marchandise. Dans les deux cas, un importateur vérifié
             contrôle votre commande et vous la remet en main propre.

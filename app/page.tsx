@@ -49,7 +49,7 @@ export default async function Home() {
   const kgOpen = trips.reduce((a, t) => a + Math.max(0, Number(t.capacity_kg) - Number(t.reserved_kg)), 0);
 
   return (
-    <div className="bg-[#f3f5f7]">
+    <div className="bg-canvas">
       <PublicHeader loggedIn={!!user} />
       <JsonLd
         data={{
@@ -117,13 +117,13 @@ export default async function Home() {
               <div className="mt-5 grid gap-3 sm:grid-cols-2">
                 <Link href="/voyages" className="group rounded-xl bg-white/[.07] p-4 ring-1 ring-white/15 transition hover:bg-white/[.12]">
                   <div className="flex items-center justify-between">
-                    <span aria-hidden><Package className="h-6 w-6 text-sky-300" strokeWidth={1.85} /></span>
-                    <span className="flap text-[10px] text-sky-300">Service 1</span>
+                    <span aria-hidden><Package className="h-6 w-6 text-brand-200" strokeWidth={1.85} /></span>
+                    <span className="flap text-[10px] text-brand-200">Service 1</span>
                   </div>
                   <div className="h-display mt-2 text-xl">Transport seul</div>
-                  <p className="mt-1 text-sm text-white/65">J’ai déjà la marchandise ou j’ai payé mon fournisseur{cheapest != null && <>. Dès <b className="text-white">{n(cheapest)} DA/kg</b></>}.</p>
-                  <span className="mt-3 inline-flex rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-ink group-hover:bg-sky-50">Réserver un transport →</span>
-                  <span className="mt-2 block text-xs font-semibold text-sky-200">0 DA aujourd’hui · paiement à la remise</span>
+                  <p className="mt-1 text-sm text-white/65">J’ai déjà la marchandise ou j’ai payé mon fournisseur{cheapest != null && <>. Dès <b className="tabular-nums text-white">{n(cheapest)} DA/kg</b></>}.</p>
+                  <span className="mt-3 inline-flex rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-ink group-hover:bg-brand-50">Réserver un transport →</span>
+                  <span className="mt-2 block text-xs font-semibold text-brand-200">0 DA aujourd’hui · paiement à la remise</span>
                 </Link>
                 <Link href="/demander" className="group rounded-xl bg-signal p-4 text-ink transition hover:brightness-95">
                   <div className="flex items-center justify-between">
@@ -167,7 +167,7 @@ export default async function Home() {
                   [String(stats?.importers ?? '—'), 'importateurs vérifiés'],
                   [String(routes.length), 'trajets à prix fixe'],
                 ].map(([v, l]) => (
-                  <div key={l}><dt className="h-display text-2xl text-ink">{v}</dt><dd className="text-xs text-ink-soft">{l}</dd></div>
+                  <div key={l}><dt className="h-display text-2xl tabular-nums text-ink">{v}</dt><dd className="text-xs text-ink-soft">{l}</dd></div>
                 ))}
               </dl>
             </div>

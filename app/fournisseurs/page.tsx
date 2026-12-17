@@ -13,11 +13,11 @@ export const metadata = {
 export default async function Suppliers() {
   const [user, sups] = await Promise.all([getUser(), publicSuppliers()]);
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-canvas">
       <PublicHeader loggedIn={!!user} />
       <main className="mx-auto max-w-6xl px-4 py-10">
         <span className="text-xs font-bold uppercase tracking-wider text-brand-600">Sélectionnés et évalués par CabaHub</span>
-        <h1 className="mt-1 text-3xl font-extrabold tracking-tight">Nos fournisseurs vérifiés</h1>
+        <h1 className="h1 mt-1">Nos fournisseurs vérifiés</h1>
         <p className="muted mt-2 max-w-2xl">
           Nous vérifions chaque fournisseur avant de le proposer : licence, qualité, documents, délais. Après chaque commande, nos importateurs
           l’évaluent. Leur identité reste confidentielle : vous commandez toujours via CabaHub.

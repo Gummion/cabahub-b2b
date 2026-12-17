@@ -91,8 +91,8 @@ export function ProductForm({
     setPriceDiff(diffs);
     setMsg(
       diffs.length
-        ? `⚠️ Le fournisseur a changé ses prix. Vérifiez puis enregistrez : les nouvelles commandes prendront le nouveau prix (les commandes passées gardent le leur).`
-        : '✅ Prix vérifiés sur le site du fournisseur : rien n’a changé. Enregistrez pour noter la date de vérification.',
+        ? `Attention : le fournisseur a changé ses prix. Vérifiez puis enregistrez : les nouvelles commandes prendront le nouveau prix (les commandes passées gardent le leur).`
+        : 'Prix vérifiés sur le site du fournisseur : rien n’a changé. Enregistrez pour noter la date de vérification.',
     );
   };
 
@@ -147,7 +147,7 @@ export function ProductForm({
       s?.info && Object.keys(s.info).length && `profil du fournisseur (${Object.keys(s.info).length} infos)`,
     ].filter(Boolean);
     const curWarn = d.currency && !rates[d.currency] ? ` Attention : la devise ${d.currency} n’existe pas dans vos devises, ajoutez-la (menu Devises) ou convertissez le prix.` : '';
-    const legacy = d.legacy ? '⚠️ ANCIEN BOUTON : les données sont approximatives. Supprimez ce favori et glissez le nouveau bouton ci-dessous (onglet « Bouton CabaHub »). ' : '';
+    const legacy = d.legacy ? 'ANCIEN BOUTON : les données sont approximatives. Supprimez ce favori et glissez le nouveau bouton ci-dessous (onglet « Bouton CabaHub »). ' : '';
     if (d.legacy) setTab('bouton');
     setMsg(legacy + (got.length ? `${source} : ${got.join(', ')}. Vérifiez puis enregistrez.` : `${source} : rien n’a pu être lu, remplissez à la main.`) + curWarn + (d.priceMax && d.price && d.priceMax > d.price * 3 ? ' Fourchette de prix large (plusieurs qualités) : mettez le prix exact de la qualité que vous proposez.' : ''));
   };

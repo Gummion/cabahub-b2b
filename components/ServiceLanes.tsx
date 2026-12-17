@@ -57,7 +57,7 @@ export function ServiceLanes({ advancePct = 70, detailed = false }: { advancePct
           <section
             key={l.id}
             id={detailed ? l.id : undefined}
-            className={`relative flex scroll-mt-28 flex-col overflow-hidden rounded-2xl bg-white ring-1 ${sky ? 'ring-sky-200' : 'ring-amber-200'}`}
+            className={`relative flex scroll-mt-28 flex-col overflow-hidden rounded-2xl bg-white ring-1 ${sky ? 'ring-brand-200' : 'ring-amber-200'}`}
           >
             <div className={`h-1.5 ${sky ? 'bg-brand-600' : 'bg-signal'}`} />
             <div className="flex flex-1 flex-col p-5 sm:p-6">
@@ -81,7 +81,7 @@ export function ServiceLanes({ advancePct = 70, detailed = false }: { advancePct
               <div className="mt-5 grid grid-cols-2 gap-2">
                 {l.pay.map(([k, v]) => (
                   <div key={v} className="rounded-xl bg-slate-50 px-3 py-2 ring-1 ring-slate-200">
-                    <div className="h-display text-xl">{k}</div>
+                    <div className="h-display text-xl tabular-nums">{k}</div>
                     <div className="text-xs text-ink-soft">{v}</div>
                   </div>
                 ))}

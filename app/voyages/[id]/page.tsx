@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Banknote, Handshake, Lock, MapPin } from 'lucide-react';
+import { Ban, Banknote, CheckCircle2, Handshake, Lock, MapPin } from 'lucide-react';
 import { TrackEvent } from '@/components/MetaPixel';
 import { guestOrder } from '@/app/actions/orders';
 import { Logo } from '@/components/brand';
@@ -83,9 +83,9 @@ export default async function TripLanding({
         </main>
       ) : (
         <main className="mx-auto grid max-w-6xl gap-6 px-4 py-6 lg:grid-cols-[1fr_440px] lg:items-start lg:py-10">
-            <section className="overflow-hidden rounded-3xl p-6 text-white shadow-lg sm:p-8 lg:col-start-1 lg:row-start-1" style={{ background: 'linear-gradient(135deg, #1463f3 0%, #0b3a9e 100%)' }}>
+            <section className="bg-brand-hero overflow-hidden rounded-2xl p-6 text-white shadow-lg sm:p-8 lg:col-start-1 lg:row-start-1">
               <div className="text-sm font-medium text-white/80">Voyage CabaHub · Importateur CB-{String(t.importer_id).padStart(3, '0')}</div>
-              <h1 className="mt-2 text-3xl font-extrabold leading-tight sm:text-4xl">
+              <h1 className="h-display mt-2 text-3xl text-white sm:text-4xl">
                 {t.origin_city} → {t.dest_city}
               </h1>
               <p className="mt-2 text-white/90">
@@ -94,11 +94,11 @@ export default async function TripLanding({
               <p className="mt-1 text-xs text-white/70">Voyage de l’importateur : départ d’Algérie le {d(t.depart_date)}{t.handover_place ? ` · remise : ${t.handover_place}` : ''}</p>
               <div className="mt-5 flex flex-wrap items-end gap-x-6 gap-y-3">
                 <div>
-                  <div className="text-4xl font-extrabold">{n(perKg)} DA</div>
+                  <div className="text-4xl font-extrabold tabular-nums">{n(perKg)} DA</div>
                   <div className="text-sm text-white/80">par kg, tout compris</div>
                 </div>
-                <div className="rounded-xl bg-white/15 px-3 py-2 text-sm">
-                  {open ? <>✅ Réservable jusqu’au <b>{d(t.order_deadline)}</b></> : <>⛔ {tripState(t).label}</>}
+                <div className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 px-3 py-2 text-sm">
+                  {open ? <><CheckCircle2 className="h-4 w-4 text-emerald-300" strokeWidth={2} aria-hidden /> Réservable jusqu’au <b>{d(t.order_deadline)}</b></> : <><Ban className="h-4 w-4 text-red-300" strokeWidth={2} aria-hidden /> {tripState(t).label}</>}
                 </div>
                 <div className="rounded-xl bg-white px-3 py-2 text-sm font-semibold text-ink">Transport : 0 DA à payer aujourd’hui · tout à la remise</div>
               </div>

@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { SubmitButton } from '@/components/SubmitButton';
 import { computeTotals, PriceInput } from '@/lib/calc';
 
 type RouteOpt = { id: number; name: string; currency: string; pricing: PriceInput };
@@ -234,7 +235,7 @@ export function OrderForm({
           ) : (
             <p className="muted mt-2">Choisissez un trajet.</p>
           )}
-          <button className="btn-primary mt-5 w-full py-3">Envoyer la commande</button>
+          <SubmitButton className="btn-primary mt-5 w-full py-3" pendingText="Envoi…">Envoyer la commande</SubmitButton>
         </div>
       </aside>
     </form>

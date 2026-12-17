@@ -1,9 +1,11 @@
 'use server';
 
 import bcrypt from 'bcryptjs';
+import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { createSession, destroySession, getUser, homeFor, Role } from '@/lib/auth';
 import { one, qp } from '@/lib/db';
+import { safeNextPath } from '@/lib/security';
 import { audit, normPhone, notifyAdmins, saveFile, str } from '@/lib/util';
 
 const BUILTIN_TEXT = ['full_name', 'email', 'wilaya', 'address', 'rc', 'nif', 'activity', 'id_card_number', 'payment_info', 'usual_routes'];
@@ -16,16 +18,33 @@ function back(path: string, err: string): never {
 export async function login(fd: FormData) {
   const idf = str(fd.get('identifiant'));
   const pw = str(fd.get('password'));
-  const next = str(fd.get('next'));
+  const next = safeNextPath(str(fd.get('next')));
+  const h = await headers();
+  const ip = (h.get('x-forwarded-for') ?? '').split(',')[0].trim() || h.get('x-real-ip') || 'inconnue';
+  const normIdf = idf.includes('@') ? idf.toLowerCase() : normPhone(idf);
+  const fails = await one(
+    `SELECT
+       COUNT(*) FILTER (WHERE details->>'ip' = $1)::int AS ip_fails,
+       COUNT(*) FILTER (WHERE details->>'idf' = $2)::int AS idf_fails
+     FROM audit_log
+     WHERE action = 'connexion_echec' AND created_at > now() - interval '15 minutes'`,
+    [ip, normIdf],
+  );
+  if (Number(fails?.ip_fails ?? 0) >= 15 || Number(fails?.idf_fails ?? 0) >= 10) {
+    back('/connexion', 'Trop de tentatives échouées. Réessayez dans 15 minutes.');
+  }
   const u = idf.includes('@')
     ? await one('SELECT * FROM users WHERE lower(email) = lower($1)', [idf])
     : await one('SELECT * FROM users WHERE phone = $1', [normPhone(idf)]);
-  if (!u || !(await bcrypt.compare(pw, u.password_hash))) back('/connexion', 'Identifiant ou mot de passe incorrect.');
+  if (!u || !(await bcrypt.compare(pw, u.password_hash))) {
+    await audit(null, 'connexion_echec', 'user', null, { ip, idf: normIdf });
+    back('/connexion', 'Identifiant ou mot de passe incorrect.');
+  }
   if (u.status !== 'active') back('/connexion', 'Ce compte est suspendu. Contactez CabaHub.');
   await createSession(u.id, u.role as Role);
   await qp('UPDATE users SET last_login = now() WHERE id = $1', [u.id]);
   if (u.must_change_password) redirect('/premiere-connexion');
-  redirect(next && next.startsWith('/') ? next : homeFor(u.role));
+  redirect(next ?? homeFor(u.role));
 }
 
 export async function firstPasswordChange(fd: FormData) {

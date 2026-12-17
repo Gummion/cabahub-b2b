@@ -6,10 +6,10 @@ export const metadata = { title: 'Confidentialité et cookies' };
 export default async function Privacy() {
   const user = await getUser();
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-canvas">
       <PublicHeader loggedIn={!!user} />
       <main className="mx-auto max-w-3xl space-y-6 px-4 py-10 text-sm leading-relaxed">
-        <h1 className="text-3xl font-extrabold">Confidentialité et cookies</h1>
+        <h1 className="h1">Confidentialité et cookies</h1>
         <section className="card space-y-2 p-6">
           <h2 className="h2">Les données que nous utilisons</h2>
           <p>Pour traiter une commande, CabaHub utilise votre nom, votre téléphone, votre wilaya et le contenu de la commande. Ces informations servent à vous appeler pour confirmer, à organiser l’achat et le transport, et à vous remettre la marchandise. Les coordonnées ne sont jamais transmises à un importateur ou à un fournisseur sans l’accord de CabaHub.</p>

@@ -1,7 +1,10 @@
+import { cache } from 'react';
 import { qp, one, Row } from './db';
 import { computeTotals, Totals } from './calc';
 export { computeTotals } from './calc';
 export type { Totals } from './calc';
+
+const withCache = typeof cache === 'function' ? cache : <T extends (...args: any[]) => any>(fn: T) => fn;
 
 export type Pricing = {
   routeId: number;
@@ -16,12 +19,12 @@ export type Pricing = {
   advancePct?: number | null;
 };
 
-export async function getSettings(): Promise<Record<string, number>> {
+export const getSettings = withCache(async (): Promise<Record<string, number>> => {
   const rows = await qp('SELECT key, value FROM settings');
   const s: Record<string, number> = {};
   for (const r of rows) s[r.key] = Number(r.value);
   return s;
-}
+});
 
 const FIELD_MAP: Record<string, keyof Pricing> = {
   importer_rate_da: 'importerRateDa',
@@ -29,6 +32,41 @@ const FIELD_MAP: Record<string, keyof Pricing> = {
   purchase_pct: 'purchasePct',
   service_fee_da: 'serviceFeeDa',
 };
+
+/** Applique les surcharges tarifaires déjà chargées (utilisé en unitaire et en lot). */
+export function buildPricing(
+  route: Row,
+  s: Record<string, number>,
+  overrides: Row[],
+  opts: { importerId?: number | null; clientId?: number | null } = {},
+): Pricing {
+  const p: Pricing = {
+    routeId: route.id,
+    currency: route.currency,
+    rateDa: Number(route.rate_da),
+    importerRateDa: Number(route.importer_rate_da),
+    marginPct: route.margin_pct != null ? Number(route.margin_pct) : s.margin_pct,
+    purchasePct: route.purchase_pct != null ? Number(route.purchase_pct) : s.purchase_pct,
+    purchaseMinDa: s.purchase_min_da,
+    serviceFeeDa: route.service_fee_da != null ? Number(route.service_fee_da) : s.service_fee_da,
+    minKg: s.min_kg,
+    advancePct: s.advance_pct ?? 70,
+  };
+  const relevant = overrides.filter(
+    (o) =>
+      (o.route_id == null || Number(o.route_id) === Number(route.id)) &&
+      (o.importer_id == null || Number(o.importer_id) === Number(opts.importerId ?? -1)) &&
+      (o.client_id == null || Number(o.client_id) === Number(opts.clientId ?? -1)),
+  );
+  const score = (o: Row) =>
+    (o.route_id ? 1 : 0) + (o.starts_on || o.ends_on ? 2 : 0) + (o.importer_id ? 4 : 0) + (o.client_id ? 8 : 0);
+  relevant.sort((a, b) => score(a) - score(b) || a.id - b.id);
+  for (const o of relevant) {
+    const k = FIELD_MAP[o.field];
+    if (k) (p as Record<string, number | string>)[k] = Number(o.value);
+  }
+  return p;
+}
 
 /**
  * Resolves the price grid for a route. The most specific rule wins:
@@ -46,18 +84,6 @@ export async function resolvePricing(opts: {
     [opts.routeId],
   );
   if (!route) return null;
-  const p: Pricing = {
-    routeId: route.id,
-    currency: route.currency,
-    rateDa: Number(route.rate_da),
-    importerRateDa: Number(route.importer_rate_da),
-    marginPct: route.margin_pct != null ? Number(route.margin_pct) : s.margin_pct,
-    purchasePct: route.purchase_pct != null ? Number(route.purchase_pct) : s.purchase_pct,
-    purchaseMinDa: s.purchase_min_da,
-    serviceFeeDa: route.service_fee_da != null ? Number(route.service_fee_da) : s.service_fee_da,
-    minKg: s.min_kg,
-    advancePct: s.advance_pct ?? 70,
-  };
   const overrides = await qp(
     `SELECT * FROM price_overrides
      WHERE active
@@ -68,14 +94,7 @@ export async function resolvePricing(opts: {
        AND (ends_on IS NULL OR ends_on >= CURRENT_DATE)`,
     [opts.routeId, opts.importerId ?? -1, opts.clientId ?? -1],
   );
-  const score = (o: Row) =>
-    (o.route_id ? 1 : 0) + (o.starts_on || o.ends_on ? 2 : 0) + (o.importer_id ? 4 : 0) + (o.client_id ? 8 : 0);
-  overrides.sort((a, b) => score(a) - score(b) || a.id - b.id);
-  for (const o of overrides) {
-    const k = FIELD_MAP[o.field];
-    if (k) (p as Record<string, number | string>)[k] = Number(o.value);
-  }
-  return p;
+  return buildPricing(route, s, overrides, opts);
 }
 
 /** Totals for a stored order (uses its frozen prices). */

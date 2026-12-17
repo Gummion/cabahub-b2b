@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getUser, isAdmin } from '@/lib/auth';
 import { qp } from '@/lib/db';
 import { period } from '@/lib/period';
+import { csvFormulaSafe } from '@/lib/security';
 
 const QUERIES: Record<string, { file: string; sql: string; dated: boolean }> = {
   commandes: {
@@ -41,9 +42,8 @@ const QUERIES: Record<string, { file: string; sql: string; dated: boolean }> = {
 };
 
 const cell = (v: unknown) => {
-  if (v == null) return '';
-  const s = v instanceof Date ? `${v.getFullYear()}-${String(v.getMonth() + 1).padStart(2, '0')}-${String(v.getDate()).padStart(2, '0')}` : String(v);
-  return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  const s = csvFormulaSafe(v);
+  return /[";\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
 export async function GET(req: Request, { params }: { params: Promise<{ kind: string }> }) {

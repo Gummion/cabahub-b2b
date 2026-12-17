@@ -85,7 +85,7 @@ export function DeparturesBoard({ trips, rateByRoute, limit = 8 }: { trips: Row[
                     <td className="flap py-3 text-sm text-white/70">{day(t.arrive_date)}</td>
                     <td className="py-3 text-xs">
                       <span className="flex flex-wrap gap-1">
-                        {t.accepts_transport && <span className="rounded bg-sky-400/15 px-1.5 py-0.5 text-sky-200">Transport</span>}
+                        {t.accepts_transport && <span className="rounded bg-brand-500/20 px-1.5 py-0.5 text-brand-200">Transport</span>}
                         {t.accepts_buy && <span className="rounded bg-signal/15 px-1.5 py-0.5 text-signal">Achat</span>}
                         {t.importer_verified && <span className="rounded bg-emerald-400/15 px-1.5 py-0.5 text-emerald-200">Vérifié</span>}
                       </span>

@@ -52,7 +52,7 @@ export default async function RoutePage({ params }: { params: Promise<{ slug: st
   const path = `/transport/${routeSlug(r)}`;
 
   return (
-    <div className="bg-[#f3f5f7]">
+    <div className="bg-canvas">
       <PublicHeader loggedIn={!!user} />
       <JsonLd
         data={{

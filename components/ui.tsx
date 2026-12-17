@@ -39,7 +39,7 @@ export function Stat({ label, value, hint, href }: { label: string; value: React
   const inner = (
     <div className="card h-full p-4 transition hover:ring-brand-200 sm:p-5">
       <div className="text-xs text-ink-soft sm:text-sm">{label}</div>
-      <div className="mt-1 text-xl font-bold tracking-tight sm:text-2xl">{value}</div>
+      <div className="mt-1 text-xl font-bold tracking-tight tabular-nums sm:text-2xl">{value}</div>
       {hint && <div className="mt-1 text-xs text-ink-soft">{hint}</div>}
     </div>
   );

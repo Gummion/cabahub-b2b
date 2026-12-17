@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { login } from '@/app/actions/auth';
-import { PublicHeader } from '@/components/brand';
+import { PublicFooter, PublicHeader } from '@/components/brand';
+import { SubmitButton } from '@/components/SubmitButton';
 import { Flash } from '@/components/ui';
 import { getUser, homeFor } from '@/lib/auth';
 
@@ -30,7 +31,7 @@ export default async function Connexion({ searchParams }: { searchParams: Promis
                 <span className="label">Mot de passe</span>
                 <input name="password" type="password" required className="input" autoComplete="current-password" />
               </label>
-              <button className="btn-primary w-full py-3">Se connecter</button>
+              <SubmitButton className="btn-primary w-full py-3" pendingText="Connexion…">Se connecter</SubmitButton>
             </form>
           </div>
           <p className="mt-6 text-center muted">
@@ -38,6 +39,7 @@ export default async function Connexion({ searchParams }: { searchParams: Promis
           </p>
         </div>
       </main>
+      <PublicFooter />
     </>
   );
 }

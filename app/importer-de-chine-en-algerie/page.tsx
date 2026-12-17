@@ -28,7 +28,7 @@ export default async function Guide() {
   const [user, routes, s] = await Promise.all([getUser(), activeRoutes(), getSettings()]);
   const pct = s.advance_pct ?? 70;
   return (
-    <div className="bg-[#f3f5f7]">
+    <div className="bg-canvas">
       <PublicHeader loggedIn={!!user} />
       <JsonLd
         data={{

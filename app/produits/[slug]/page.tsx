@@ -168,10 +168,10 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
               </div>
               <div>
                 {p.category && <div className="text-sm font-medium text-brand-600">{p.category}</div>}
-                <h1 className="mt-1 text-2xl font-extrabold leading-tight sm:text-3xl">{p.title}</h1>
+                <h1 className="h-display mt-1 text-2xl sm:text-3xl">{p.title}</h1>
                 {refQ && (
                   <div className="mt-3">
-                    <span className="text-3xl font-extrabold text-brand-600">{n(refQ.perUnit)} DA</span>
+                    <span className="text-3xl font-extrabold tabular-nums text-brand-600">{n(refQ.perUnit)} DA</span>
                     <span className="text-ink-soft"> / {p.unit_label}</span>
                     <div className="text-xs text-ink-soft">Tout compris, livré en Algérie, pour {ref} {p.unit_label}. Le prix exact se calcule selon votre quantité.{p.price_checked_at ? ` Prix fournisseur vérifié le ${d(p.price_checked_at)}.` : ''}</div>
                   </div>
@@ -181,7 +181,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
                   {supplier && <span className="rounded-full bg-brand-50 px-3 py-1 text-brand-700 ring-1 ring-brand-200">✓ {t.short}</span>}
                   {calc && <span className="rounded-full bg-slate-100 px-3 py-1 text-slate-700 ring-1 ring-slate-200">Dès {calc.moq} {p.unit_label}</span>}
                   {stats['Ventes'] && <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-50 px-3 py-1 text-orange-800 ring-1 ring-orange-200"><Flame className="h-3.5 w-3.5" strokeWidth={2} aria-hidden /> {stats['Ventes']}</span>}
-                  {stats['Note du produit'] && <span className="rounded-full bg-yellow-50 px-3 py-1 text-yellow-800 ring-1 ring-yellow-200">★ {stats['Note du produit']}{stats['Avis'] ? ` (${stats['Avis']} avis)` : ''}</span>}
+                  {stats['Note du produit'] && <span className="rounded-full bg-amber-50 px-3 py-1 text-amber-800 ring-1 ring-amber-200">★ {stats['Note du produit']}{stats['Avis'] ? ` (${stats['Avis']} avis)` : ''}</span>}
                 </div>
                 {tiers.length > 1 && calc && (
                   <div className="mt-4 overflow-hidden rounded-xl ring-1 ring-slate-200">
