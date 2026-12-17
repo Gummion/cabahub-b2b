@@ -375,3 +375,23 @@ CREATE INDEX IF NOT EXISTS products_trip ON products (trip_id);
 CREATE INDEX IF NOT EXISTS payments_order ON payments (order_id);
 CREATE INDEX IF NOT EXISTS order_events_order ON order_events (order_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS audit_action_created ON audit_log (action, created_at DESC);
+
+-- Vérification manuelle d'autorisation d'un produit avant commande
+CREATE TABLE IF NOT EXISTS product_verifications (
+  id SERIAL PRIMARY KEY,
+  title TEXT,
+  url TEXT,
+  details TEXT,
+  file_id INT REFERENCES files(id),
+  name TEXT NOT NULL,
+  phone TEXT NOT NULL,
+  wilaya TEXT,
+  user_id INT REFERENCES users(id),
+  status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new','allowed','conditional','refused')),
+  admin_note TEXT,
+  decided_by INT REFERENCES users(id),
+  decided_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS product_verifications_status ON product_verifications (status, created_at DESC);

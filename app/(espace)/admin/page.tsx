@@ -5,6 +5,7 @@ import { requireAdmin } from '@/lib/auth';
 import { qp } from '@/lib/db';
 import { d, da, dt, n } from '@/lib/format';
 import { getSettings } from '@/lib/pricing';
+import { ensureExtraSchema } from '@/lib/schema';
 import { SITE_URL, waLink } from '@/lib/site';
 
 export const metadata = { title: 'À traiter' };
@@ -12,22 +13,27 @@ export const metadata = { title: 'À traiter' };
 export default async function AdminHome({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const sp = await searchParams;
   const u = await requireAdmin();
+  await ensureExtraSchema();
   const s = await getSettings();
-  const [c] = await qp(`SELECT
-    (SELECT COUNT(*) FROM price_requests WHERE status = 'pending')::int AS prix,
-    (SELECT COUNT(*) FROM contact_requests WHERE status = 'pending')::int AS contacts,
-    (SELECT COUNT(*) FROM settlements WHERE status = 'submitted')::int AS reglements,
-    (SELECT COUNT(*) FROM trips WHERE status = 'pending')::int AS voyages,
-    (SELECT COUNT(*) FROM users WHERE role = 'importer' AND NOT verified AND status = 'active')::int AS importateurs,
-    (SELECT COUNT(*) FROM orders WHERE status = 'disputed')::int AS litiges,
-    (SELECT COUNT(*) FROM orders WHERE status = 'open' AND importer_id IS NULL AND created_at < now() - interval '48 hours')::int AS sans_importateur,
-    (SELECT COUNT(*) FROM payments WHERE status = 'disputed')::int AS paiements_contestes,
-    (SELECT COUNT(*) FROM orders WHERE created_at::date = CURRENT_DATE)::int AS cmd_jour,
-    (SELECT COUNT(*) FROM orders WHERE status NOT IN ('completed','cancelled'))::int AS cmd_cours,
-    (SELECT COALESCE(SUM(cabahub_da),0) FROM orders WHERE status IN ('delivered','completed')) AS commissions,
-    (SELECT COALESCE(SUM(amount_da),0) FROM settlements WHERE status = 'validated') AS encaisse,
-    (SELECT COUNT(*) FROM trips WHERE status IN ('published','full') AND depart_date BETWEEN CURRENT_DATE AND CURRENT_DATE + 7)::int AS departs,
-    (SELECT COUNT(*) FROM users WHERE role IN ('client','importer'))::int AS users`);
+  const [[c], verifRows] = await Promise.all([
+    qp(`SELECT
+      (SELECT COUNT(*) FROM price_requests WHERE status = 'pending')::int AS prix,
+      (SELECT COUNT(*) FROM contact_requests WHERE status = 'pending')::int AS contacts,
+      (SELECT COUNT(*) FROM settlements WHERE status = 'submitted')::int AS reglements,
+      (SELECT COUNT(*) FROM trips WHERE status = 'pending')::int AS voyages,
+      (SELECT COUNT(*) FROM users WHERE role = 'importer' AND NOT verified AND status = 'active')::int AS importateurs,
+      (SELECT COUNT(*) FROM orders WHERE status = 'disputed')::int AS litiges,
+      (SELECT COUNT(*) FROM orders WHERE status = 'open' AND importer_id IS NULL AND created_at < now() - interval '48 hours')::int AS sans_importateur,
+      (SELECT COUNT(*) FROM payments WHERE status = 'disputed')::int AS paiements_contestes,
+      (SELECT COUNT(*) FROM orders WHERE created_at::date = CURRENT_DATE)::int AS cmd_jour,
+      (SELECT COUNT(*) FROM orders WHERE status NOT IN ('completed','cancelled'))::int AS cmd_cours,
+      (SELECT COALESCE(SUM(cabahub_da),0) FROM orders WHERE status IN ('delivered','completed')) AS commissions,
+      (SELECT COALESCE(SUM(amount_da),0) FROM settlements WHERE status = 'validated') AS encaisse,
+      (SELECT COUNT(*) FROM trips WHERE status IN ('published','full') AND depart_date BETWEEN CURRENT_DATE AND CURRENT_DATE + 7)::int AS departs,
+      (SELECT COUNT(*) FROM users WHERE role IN ('client','importer'))::int AS users`),
+    qp(`SELECT COUNT(*)::int AS c FROM product_verifications WHERE status = 'new'`).catch(() => [{ c: 0 }]),
+  ]);
+  const verificationsCount = Number(verifRows[0]?.c ?? 0);
   const rates = await qp('SELECT * FROM currencies ORDER BY code');
   const guests = await qp(
     `SELECT o.id, o.number, o.guest_name, o.guest_wilaya, o.public_token, o.total_client_da, o.est_weight_kg, o.created_at, c.phone,
@@ -47,6 +53,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
     ['Règlements importateurs à valider', c.reglements, '/admin/soldes'],
     ['Voyages à valider', c.voyages, '/admin/voyages'],
     ['Importateurs à vérifier', c.importateurs, '/admin/utilisateurs?filtre=a_verifier'],
+    ['Produits à vérifier (autorisation)', verificationsCount, '/admin/verifications'],
   ];
   return (
     <>

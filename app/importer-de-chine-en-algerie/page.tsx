@@ -102,7 +102,8 @@ export default async function Guide() {
             <p className="mt-3">
               Au lieu d’un fret maritime en conteneur, des <b>micro-importateurs vérifiés</b> ramènent la marchandise dans leurs bagages, au kilo, à prix
               fixe par trajet. Votre fournisseur livre à leur adresse de réception, la marchandise est pesée et photographiée avant le vol, et vous la
-              récupérez en Algérie contre un code.
+              récupérez en Algérie contre un code. Consultez la liste des{' '}
+              <Link href="/marchandises-autorisees" className="link">marchandises autorisées et interdites</Link> avant d’expédier.
             </p>
             {routes.length > 0 && (
               <ul className="mt-4 grid gap-2 sm:grid-cols-2">

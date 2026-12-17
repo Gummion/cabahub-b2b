@@ -29,10 +29,16 @@ if (process.env.LOCAL_PG_URL) {
       c.release();
     }
   };
-} else {
-  const client = neon(process.env.DATABASE_URL!);
+} else if (process.env.DATABASE_URL) {
+  const client = neon(process.env.DATABASE_URL);
   runner = async (text, params) => (await client.query(text, params)) as Row[];
   txRunner = async (qs) => (await client.transaction(qs.map((x) => client.query(x.text, x.params)))) as Row[][];
+} else {
+  const missing = () => {
+    throw new Error('DATABASE_URL or LOCAL_PG_URL is not configured.');
+  };
+  runner = missing;
+  txRunner = missing;
 }
 
 /** Plusieurs requêtes dans une seule transaction (tout ou rien). */

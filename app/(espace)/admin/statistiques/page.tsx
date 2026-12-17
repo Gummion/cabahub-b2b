@@ -3,6 +3,7 @@ import { PageHeader, Section, Stat } from '@/components/ui';
 import { requireAdmin } from '@/lib/auth';
 import { one, qp, Row } from '@/lib/db';
 import { n } from '@/lib/format';
+import { ensureExtraSchema } from '@/lib/schema';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Statistiques' };
@@ -69,6 +70,7 @@ function Bars({ rows, label, value, max, suffix = '', link }: { rows: Row[]; lab
 
 export default async function Stats({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   await requireAdmin();
+  await ensureExtraSchema();
   const sp = await searchParams;
   const period = PERIODS.find((p) => p[0] === sp.p) ?? PERIODS[2];
   const since = period[2];

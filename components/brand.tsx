@@ -107,7 +107,7 @@ export async function PublicHeader({ loggedIn }: { loggedIn: boolean }) {
 export function PublicFooter() {
   const cols: [string, [string, string][]][] = [
     ['Acheter', [['/importer-de-chine-en-algerie', 'Importer de Chine en Algérie'], ['/produits', 'Catalogue produits'], ['/fournisseurs', 'Fournisseurs vérifiés'], ['/demander', 'Demander un prix par lien'], ['/comment-acheter', 'Comment acheter']]],
-    ['Expédier', [['/services#transport', 'Transport seul au kilo'], ['/services#achat', 'Achat + transport'], ['/voyages', 'Prochains départs']]],
+    ['Expédier', [['/services#transport', 'Transport seul au kilo'], ['/services#achat', 'Achat + transport'], ['/voyages', 'Prochains départs'], ['/marchandises-autorisees', 'Marchandises autorisées']]],
     ['Micro-importateurs', [['/inscription?role=importer', 'Devenir importateur'], ['/connexion', 'Espace importateur']]],
     ['CabaHub', [['/suivi', 'Suivre ma commande'], ['/services', 'Nos services'], ['/confidentialite', 'Confidentialité'], ['/connexion', 'Connexion']]],
   ];

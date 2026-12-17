@@ -15,6 +15,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE}/services`, lastModified: now, changeFrequency: 'monthly', priority: 0.8 },
     { url: `${SITE}/importer-de-chine-en-algerie`, lastModified: now, changeFrequency: 'monthly', priority: 0.8 },
     { url: `${SITE}/comment-acheter`, lastModified: now, changeFrequency: 'monthly', priority: 0.7 },
+    { url: `${SITE}/marchandises-autorisees`, lastModified: now, changeFrequency: 'monthly', priority: 0.7 },
     { url: `${SITE}/demander`, lastModified: now, changeFrequency: 'monthly', priority: 0.7 },
     { url: `${SITE}/fournisseurs`, lastModified: now, changeFrequency: 'weekly', priority: 0.6 },
     { url: `${SITE}/suivi`, lastModified: now, changeFrequency: 'yearly', priority: 0.3 },

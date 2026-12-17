@@ -236,6 +236,11 @@ export function OrderForm({
             <p className="muted mt-2">Choisissez un trajet.</p>
           )}
           <SubmitButton className="btn-primary mt-5 w-full py-3" pendingText="Envoi…">Envoyer la commande</SubmitButton>
+          <p className="mt-3 text-center text-xs text-ink-soft">
+            <a href="/marchandises-autorisees" target="_blank" rel="noopener noreferrer" className="link">
+              Vérifier les marchandises autorisées et interdites
+            </a>
+          </p>
         </div>
       </aside>
     </form>

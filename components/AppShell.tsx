@@ -3,26 +3,31 @@ import { logout } from '@/app/actions/auth';
 import { alias, isAdmin } from '@/lib/auth';
 import { Row, qp } from '@/lib/db';
 import { unreadCount } from '@/lib/queries';
+import { ensureExtraSchema } from '@/lib/schema';
 import { Logo } from './brand';
 import { MobileMenu, NavLink } from './NavLink';
 
 type Item = { href: string; label: string; badge?: number };
 
-async function adminBadges() {
-  const r = await qp(`SELECT
-    (SELECT COUNT(*) FROM price_requests WHERE status = 'pending')::int AS prix,
-    (SELECT COUNT(*) FROM routes WHERE approval = 'pending')::int AS destinations,
-    (SELECT COUNT(*) FROM help_requests WHERE status = 'new')::int AS aide,
-    (SELECT COUNT(*) FROM products WHERE status = 'published' AND source_url IS NOT NULL AND (price_checked_at IS NULL OR price_checked_at < now() - interval '14 days'))::int AS suiviprix,
-    (SELECT COUNT(*) FROM contact_requests WHERE status = 'pending')::int AS contacts,
-    (SELECT COUNT(*) FROM settlements WHERE status = 'submitted')::int AS soldes,
-    (SELECT COUNT(*) FROM product_requests WHERE status = 'new')::int AS "demandesProduits",
-    (SELECT COUNT(*) FROM suppliers WHERE NOT validated)::int AS "fournisseurs",
-    (SELECT COUNT(*) FROM trips WHERE status = 'pending')::int AS voyages,
-    (SELECT COUNT(*) FROM users WHERE role = 'importer' AND NOT verified AND status = 'active')::int AS users,
-    (SELECT COUNT(*) FROM orders WHERE status IN ('disputed') OR (status = 'open' AND created_at < now() - interval '48 hours'))::int AS commandes,
-    (SELECT COUNT(*) FROM messages WHERE masked AND created_at > now() - interval '7 days')::int AS messages`);
-  return r[0];
+async function adminBadges(): Promise<Record<string, number>> {
+  await ensureExtraSchema();
+  const [r, verif] = await Promise.all([
+    qp(`SELECT
+      (SELECT COUNT(*) FROM price_requests WHERE status = 'pending')::int AS prix,
+      (SELECT COUNT(*) FROM routes WHERE approval = 'pending')::int AS destinations,
+      (SELECT COUNT(*) FROM help_requests WHERE status = 'new')::int AS aide,
+      (SELECT COUNT(*) FROM products WHERE status = 'published' AND source_url IS NOT NULL AND (price_checked_at IS NULL OR price_checked_at < now() - interval '14 days'))::int AS suiviprix,
+      (SELECT COUNT(*) FROM contact_requests WHERE status = 'pending')::int AS contacts,
+      (SELECT COUNT(*) FROM settlements WHERE status = 'submitted')::int AS soldes,
+      (SELECT COUNT(*) FROM product_requests WHERE status = 'new')::int AS "demandesProduits",
+      (SELECT COUNT(*) FROM suppliers WHERE NOT validated)::int AS "fournisseurs",
+      (SELECT COUNT(*) FROM trips WHERE status = 'pending')::int AS voyages,
+      (SELECT COUNT(*) FROM users WHERE role = 'importer' AND NOT verified AND status = 'active')::int AS users,
+      (SELECT COUNT(*) FROM orders WHERE status IN ('disputed') OR (status = 'open' AND created_at < now() - interval '48 hours'))::int AS commandes,
+      (SELECT COUNT(*) FROM messages WHERE masked AND created_at > now() - interval '7 days')::int AS messages`),
+    qp(`SELECT COUNT(*)::int AS c FROM product_verifications WHERE status = 'new'`).catch(() => [{ c: 0 }]),
+  ]);
+  return { ...r[0], verifications: Number(verif[0]?.c ?? 0) };
 }
 
 export async function AppShell({ user, children }: { user: Row; children: React.ReactNode }) {
@@ -48,6 +53,7 @@ export async function AppShell({ user, children }: { user: Row; children: React.
       { href: '/admin/aide', label: 'Demandes d’aide', badge: b.aide },
       { href: '/admin/fournisseurs', label: 'Fournisseurs', badge: b.fournisseurs },
       { href: '/admin/demandes-produits', label: 'Demandes de devis', badge: b.demandesProduits },
+      { href: '/admin/verifications', label: 'Vérifications produits', badge: b.verifications },
       { href: '/admin/documents', label: 'Documents' },
       { href: '/admin/parametres', label: 'Paramètres et champs' },
       { href: '/admin/journal', label: 'Journal' },

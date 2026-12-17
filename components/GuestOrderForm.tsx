@@ -198,7 +198,13 @@ export function GuestOrderForm({
 
       <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" name="cgu" required className="mt-0.5 h-5 w-5 shrink-0 accent-brand-600" />
-        <span>J’accepte les conditions d’utilisation de CabaHub. CabaHub peut m’appeler pour confirmer la commande.</span>
+        <span>
+          J’accepte les conditions d’utilisation de CabaHub (
+          <a href="/marchandises-autorisees" target="_blank" rel="noopener noreferrer" className="link">
+            marchandises autorisées et interdites
+          </a>
+          ). CabaHub peut m’appeler pour confirmer la commande.
+        </span>
       </label>
 
       <SubmitButton className="btn-primary w-full py-4 text-base" pendingText="Confirmation…">Confirmer ma commande</SubmitButton>

@@ -66,7 +66,11 @@ export default async function Inscription({ searchParams }: { searchParams: Prom
             <input type="checkbox" name="cgu" required className="mt-0.5" />
             <span>
               J’accepte les conditions d’utilisation de CabaHub : paiements entre client et importateur prouvés dans l’app, pas d’échange de
-              coordonnées en dehors de la plateforme sans accord de CabaHub, marchandises interdites refusées.
+              coordonnées en dehors de la plateforme sans accord de CabaHub,{' '}
+              <a href="/marchandises-autorisees" target="_blank" rel="noopener noreferrer" className="link">
+                marchandises interdites refusées
+              </a>
+              .
             </span>
           </label>
           <SubmitButton className="btn-primary w-full py-3" pendingText="Création…">Créer mon compte</SubmitButton>

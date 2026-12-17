@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers';
 import { getRealUser, isAdmin, VIEW_AS_COOKIE } from '@/lib/auth';
 import { qp } from '@/lib/db';
+import { ensureExtraSchema } from '@/lib/schema';
 
 /** Réception des statistiques internes (pages vues, temps passé, événements). Jamais d’IP stockée. */
 const BOT = /bot|crawl|spider|slurp|facebookexternalhit|meta-externalagent|preview|headless|lighthouse|pingdom|uptime|curl|wget|python|axios|node-fetch/i;
@@ -49,6 +50,7 @@ export async function POST(req: Request) {
       /* garde la valeur brute */
     }
     const props = b?.props && typeof b.props === 'object' ? JSON.stringify(b.props).slice(0, 2000) : null;
+    await ensureExtraSchema();
     await qp(
       `INSERT INTO analytics_events (vid, sid, kind, name, path, title, ref, ref_host, utm_source, utm_medium, utm_campaign, utm_content, utm_term,
          device, browser, os, country, city, user_id, duration_ms, props)

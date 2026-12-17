@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
 import { describe, expect, it } from 'vitest';
+import { SCHEMA_STATEMENTS } from '@/lib/schema';
 
 const SCHEMA = fs.readFileSync(path.join(process.cwd(), 'db', 'schema.sql'), 'utf8');
 
@@ -134,6 +135,27 @@ describe('PGlite schema + atomic trip booking & budget guards', () => {
     const a2 = await db.query(ORDER_ACCEPT_SQL, [imp.id, trip.id, openOrd.id, false]);
     expect(a2.rows).toHaveLength(0);
 
+    await db.close();
+  }, 15000);
+
+  it('applies SCHEMA_STATEMENTS idempotently on an existing pre-analytics database', async () => {
+    const db = new PGlite();
+    const baseSchema = SCHEMA.split('-- Statistiques de fréquentation')[0];
+    await db.exec(baseSchema);
+
+    for (let pass = 0; pass < 2; pass++) {
+      await db.query('BEGIN');
+      await db.query('SELECT pg_advisory_xact_lock(7399001)');
+      for (const stmt of SCHEMA_STATEMENTS) {
+        await db.query(stmt);
+      }
+      await db.query('COMMIT');
+    }
+
+    const ins = await db.query<{ id: number }>(
+      `INSERT INTO product_verifications (title, name, phone) VALUES ('Batterie 10000 mAh', 'Amine', '+213555000111') RETURNING id`,
+    );
+    expect(ins.rows).toHaveLength(1);
     await db.close();
   }, 15000);
 });

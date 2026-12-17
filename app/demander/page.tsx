@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { createProductRequest } from '@/app/actions/catalog';
 import { PublicFooter, PublicHeader } from '@/components/brand';
 import { Flash } from '@/components/ui';
@@ -36,7 +37,11 @@ export default async function RequestProduct({ searchParams }: { searchParams: P
             ))}
           </ol>
           <p className="mt-6 rounded-xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200">
-            CabaHub refuse les fournisseurs douteux et les produits interdits à l’importation. Vous ne payez rien tant que vous n’avez pas validé le prix.
+            CabaHub refuse les fournisseurs douteux et les{' '}
+            <Link href="/marchandises-autorisees" className="font-semibold underline hover:text-amber-950">
+              produits interdits à l’importation
+            </Link>
+            . Vous ne payez rien tant que vous n’avez pas validé le prix.
           </p>
         </div>
         <div className="card p-6">

@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { PageHeader, Section } from '@/components/ui';
 import { requireAdmin } from '@/lib/auth';
 import { one, qp } from '@/lib/db';
+import { ensureExtraSchema } from '@/lib/schema';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Parcours d’une visite' };
@@ -21,6 +22,7 @@ const dur = (ms: number) => (ms < 60000 ? `${Math.round(ms / 1000)} s` : `${Math
 
 export default async function Visit({ params }: { params: Promise<{ sid: string }> }) {
   await requireAdmin();
+  await ensureExtraSchema();
   const { sid } = await params;
   const rows = await qp(`SELECT * FROM analytics_events WHERE sid = $1 ORDER BY ts, id LIMIT 500`, [decodeURIComponent(sid)]);
   if (!rows.length) notFound();
