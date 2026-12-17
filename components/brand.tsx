@@ -21,14 +21,14 @@ const SERVICES: [string, string][] = [
  * bandeau utilitaire, grande recherche produits / voyages, menu des catégories et des services.
  */
 export async function PublicHeader({ loggedIn }: { loggedIn: boolean }) {
-  const { categories, origins } = await publicNav();
+  const { categories } = await publicNav();
   return (
     <header className="sticky top-0 z-30 bg-white shadow-[0_1px_0_rgba(15,35,45,.08)]">
       {/* Bandeau utilitaire */}
       <div className="hidden bg-ink text-xs text-white/75 md:block">
         <div className="mx-auto flex h-8 max-w-7xl items-center justify-between px-4">
           <span>
-            Livré en Algérie depuis <b className="text-white">{origins.length ? origins.join(' · ') : 'l’étranger'}</b> par des micro-importateurs vérifiés
+            Livré en Algérie depuis <b className="text-white">Chine · France · Turquie · et autres</b> par des micro-importateurs vérifiés
           </span>
           <nav className="flex items-center gap-5">
             <Link href="/services" className="hover:text-white">Nos services</Link>
